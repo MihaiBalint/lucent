@@ -24,6 +24,7 @@ export function Composer({
   onRemove,
   onSend,
   onStop,
+  autoFocus,
 }: {
   modelId: string;
   providers: ProviderFlags | null;
@@ -40,10 +41,15 @@ export function Composer({
   onRemove: (id: string) => void;
   onSend: (text: string) => void;
   onStop: () => void;
+  autoFocus?: boolean;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const valueRef = useRef("");
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     const field = inputRef.current;
@@ -97,6 +103,7 @@ export function Composer({
         ref={inputRef}
         rows={1}
         placeholder="Message Lucent"
+        id="composer-input"
         aria-label="Message"
         onChange={(event) => {
           valueRef.current = event.target.value;

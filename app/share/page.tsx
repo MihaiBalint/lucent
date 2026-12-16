@@ -18,7 +18,10 @@ export default function SharePage() {
   return (
     <main className="share-page">
       <div className="column">
-        <p className="eyebrow">Shared from Lucent</p>
+        <p className="share-top">
+          <span className="eyebrow">Shared from Lucent</span>
+          <Link href="/">Open Lucent</Link>
+        </p>
         <h1>{payload?.title || "Shared chat"}</h1>
         {error && <p className="message-error">{error}</p>}
         {payload?.messages.map((message, index) => (

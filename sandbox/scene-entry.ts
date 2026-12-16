@@ -87,7 +87,9 @@ function render(spec: SceneSpec) {
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
-  let spinning = spec.animate === "spin";
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let spinning = spec.animate === "spin" && !reduceMotion;
+  let engaged = false;
 
   const place = () => {
     camera.position.set(
@@ -101,6 +103,7 @@ function render(spec: SceneSpec) {
 
   const onDown = (event: PointerEvent) => {
     dragging = true;
+    engaged = true;
     spinning = false;
     lastX = event.clientX;
     lastY = event.clientY;
@@ -118,6 +121,7 @@ function render(spec: SceneSpec) {
     dragging = false;
   };
   const onWheel = (event: WheelEvent) => {
+    if (!engaged && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     distance = Math.max(2.2, Math.min(18, distance + event.deltaY * 0.008));
     place();

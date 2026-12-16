@@ -16,7 +16,7 @@ Sources:
 | --- | --- |
 | Sidebar thread list grouped in time | Pinned, Today, Yesterday, Previous 7 days, Older |
 | Search threads | Sidebar filter over titles and message text, also inside the command palette |
-| Pin, rename, delete | Hover menu, double-click rename, Delete / Backspace on a focused row, Shift-click deletes immediately |
+| Pin, rename, delete | Hover menu, double-click rename, Delete / Backspace on a focused row opens confirm, Shift-click deletes immediately |
 | Branch a conversation | Editing a user message starts a sibling branch. Retry adds an assistant sibling. A `1 / 2` switcher stays on that message |
 | Retry | Retry uses the model currently selected for the thread, so you can switch models and run the same turn again |
 | Model picker | Providers grouped, search, favorites, and a visible demo fallback when a key is missing |

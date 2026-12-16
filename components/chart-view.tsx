@@ -58,7 +58,8 @@ export function ChartView({ source }: { source: string }) {
           ))}
         </div>
       )}
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>{chart.title || "Chart data"}</caption>
         <thead>
           <tr>
@@ -77,6 +78,7 @@ export function ChartView({ source }: { source: string }) {
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

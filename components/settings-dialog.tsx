@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { DialogFrame } from "@/components/dialog-frame";
+import { useModLabel } from "@/components/use-mod-label";
 import { ACCENTS, type Profile, type Settings, type ThemeSetting } from "@/lib/types";
 import { uid } from "@/lib/ids";
 
@@ -24,6 +26,7 @@ export function SettingsDialog({
   onRestore: () => void;
 }) {
   const [importError, setImportError] = useState("");
+  const mod = useModLabel();
   const active = profiles.find((profile) => profile.id === settings.activeProfileId) ?? profiles[0];
 
   function updateActive(patch: Partial<Profile>) {
@@ -32,8 +35,7 @@ export function SettingsDialog({
   }
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label="Settings" onMouseDown={(event) => event.stopPropagation()}>
+    <DialogFrame label="Settings" onClose={onClose}>
         <header>
           <h2>Settings</h2>
           <button type="button" onClick={onClose}>
@@ -45,7 +47,7 @@ export function SettingsDialog({
           <div className="segmented" role="radiogroup" aria-label="Theme">
             {(["light", "dark", "system"] as ThemeSetting[]).map((theme) => (
               <button key={theme} type="button" aria-pressed={settings.theme === theme} onClick={() => onSettings({ theme })}>
-                {theme}
+                {theme === "light" ? "Light" : theme === "dark" ? "Dark" : "System"}
               </button>
             ))}
           </div>
@@ -159,15 +161,14 @@ export function SettingsDialog({
         <section>
           <h3>Shortcuts</h3>
           <ul className="shortcut-list">
-            <li><kbd>⌘K</kbd> Command palette</li>
-            <li><kbd>⌘⇧O</kbd> New chat</li>
-            <li><kbd>⌘B</kbd> Toggle sidebar</li>
-            <li><kbd>⌘,</kbd> Settings</li>
-            <li><kbd>⌘⇧E</kbd> Export Markdown</li>
+            <li><kbd>{mod} K</kbd> Command palette</li>
+            <li><kbd>{mod} Shift O</kbd> New chat</li>
+            <li><kbd>{mod} B</kbd> Toggle sidebar</li>
+            <li><kbd>{mod} ,</kbd> Settings</li>
+            <li><kbd>{mod} Shift E</kbd> Export Markdown</li>
             <li><kbd>Esc</kbd> Close or stop</li>
           </ul>
         </section>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }

@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { CommandPalette } from "@/components/command-palette";
+import { DialogFrame } from "@/components/dialog-frame";
 import { Composer } from "@/components/composer";
 import { IconSidebar } from "@/components/icons";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Sidebar } from "@/components/sidebar";
 import { EmptyState, Transcript } from "@/components/thread-view";
 import { useChat } from "@/components/use-chat";
+import { cx } from "@/lib/cx";
 import { SHOWCASE_ID } from "@/lib/seed";
 import type { ThemeSetting } from "@/lib/types";
 
@@ -71,6 +73,10 @@ export function ChatApp() {
   }
 
   async function copyShare() {
+    if (chat.activeThread && !chat.visible.some((message) => message.content.trim())) {
+      setNotice("Send a message before sharing this thread.");
+      return;
+    }
     const href = chat.shareHref();
     if (!href) {
       setNotice("This thread is too long for a link. Export Markdown instead.");
@@ -126,11 +132,15 @@ export function ChatApp() {
         downloadMarkdown();
         return;
       }
-      if (event.key === "Escape") {
-        if (palette) {
-          setPalette(false);
-          return;
-        }
+        if (event.key === "Escape") {
+          if (shareLink) {
+            setShareLink(null);
+            return;
+          }
+          if (palette) {
+            setPalette(false);
+            return;
+          }
         if (settingsOpen) {
           setSettingsOpen(false);
           return;
@@ -147,12 +157,26 @@ export function ChatApp() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const modalOpen = palette || settingsOpen || Boolean(shareLink);
   const modelId = chat.activeThread?.modelId || chat.settings.modelId;
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    document.querySelector<HTMLElement>(".sidebar.is-mobile-open input")?.focus();
+  }, [mobileOpen]);
   const themeLabel = chat.settings.theme === "dark" ? "Dark" : chat.settings.theme === "light" ? "Light" : "System";
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#composer">
+      <div className={cx("app-frame", modalOpen && "is-inert")} inert={modalOpen ? true : undefined}>
+      <a
+        className="skip-link"
+        href="#composer-input"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("composer-input")?.focus();
+        }}
+      >
         Skip to composer
       </a>
       {mobileOpen && <button type="button" className="backdrop" aria-label="Close sidebar" onClick={() => setMobileOpen(false)} />}
@@ -175,6 +199,10 @@ export function ChatApp() {
         onToggleTheme={cycleTheme}
         themeLabel={themeLabel}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenPalette={() => {
+          setMobileOpen(false);
+          setPalette(true);
+        }}
         onResizeStart={(event) => {
           event.preventDefault();
           const startX = event.clientX;
@@ -197,7 +225,7 @@ export function ChatApp() {
           window.addEventListener("pointerup", up);
         }}
       />
-      <main className="main-panel">
+      <main className="main-panel" inert={mobileOpen ? true : undefined}>
         <header className="topbar">
           <button type="button" className="icon-button" aria-label="Toggle sidebar" onClick={toggleSidebar}>
             <IconSidebar />
@@ -259,9 +287,11 @@ export function ChatApp() {
             onRemove={chat.removeDraft}
             onSend={(text) => void chat.send(text)}
             onStop={chat.stop}
+            autoFocus={!chat.activeThread}
           />
         </div>
       </main>
+      </div>
       {palette && (
         <CommandPalette
           threads={chat.threads}
@@ -283,18 +313,16 @@ export function ChatApp() {
         />
       )}
       {shareLink && (
-        <div className="overlay" onMouseDown={() => setShareLink(null)}>
-          <div className="dialog" role="dialog" aria-modal="true" aria-label="Share link" onMouseDown={(event) => event.stopPropagation()}>
-            <header>
-              <h2>Share link</h2>
-              <button type="button" onClick={() => setShareLink(null)}>
-                Close
-              </button>
-            </header>
-            <p>{shareLink.copied ? "Copied to the clipboard. The thread is stored in the link itself." : "Select the link to copy it. The thread is stored in the link itself."}</p>
-            <input readOnly aria-label="Share URL" value={shareLink.href} onFocus={(event) => event.currentTarget.select()} />
-          </div>
-        </div>
+        <DialogFrame label="Share link" onClose={() => setShareLink(null)}>
+          <header>
+            <h2>Share link</h2>
+            <button type="button" onClick={() => setShareLink(null)}>
+              Close
+            </button>
+          </header>
+          <p>{shareLink.copied ? "Copied to the clipboard. The thread is stored in the link itself." : "Select the link to copy it. The thread is stored in the link itself."}</p>
+          <input readOnly aria-label="Share URL" value={shareLink.href} onFocus={(event) => event.currentTarget.select()} />
+        </DialogFrame>
       )}
       {settingsOpen && (
         <SettingsDialog

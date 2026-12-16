@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MessageBody } from "@/components/message-body";
 import { getBlob } from "@/lib/db";
 import { formatTiming } from "@/lib/ids";
@@ -50,7 +50,7 @@ export function Transcript({
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = scroller.current;
     if (!node || !stick.current) return;
     node.scrollTop = node.scrollHeight;
@@ -144,6 +144,7 @@ function MessageRow({
 
   return (
     <article className="message message-assistant">
+      {streaming && !message.content.trim() && <p className="message-note">Writing…</p>}
       <MessageBody content={message.content} streaming={streaming} />
       {message.status === "error" && <p className="message-error">{message.error || "The reply failed."}</p>}
       {message.status === "stopped" && <p className="message-note">Stopped</p>}

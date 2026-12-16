@@ -23,6 +23,7 @@ export function ModelPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const current = MODELS.find((model) => model.id === modelId) ?? MODELS[0];
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -35,7 +36,10 @@ export function ModelPicker({
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     window.addEventListener("mousedown", onPointer);
     window.addEventListener("keydown", onKey);
@@ -52,14 +56,14 @@ export function ModelPicker({
 
   return (
     <div className="model-picker" ref={rootRef}>
-      <button type="button" className="model-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button ref={triggerRef} type="button" className="model-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <span>{current.name}</span>
         <small>{PROVIDER_LABEL[current.provider]}</small>
       </button>
       {open && (
         <div className="model-popover" role="listbox" aria-label="Models">
           <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search models" aria-label="Search models" />
-          {favorites.length > 0 && <p className="model-label">Favorites</p>}
+          {filtered.some((model) => favorites.includes(model.id)) && <p className="model-label">Favorites</p>}
           {filtered
             .filter((model) => favorites.includes(model.id))
             .map((model) => (

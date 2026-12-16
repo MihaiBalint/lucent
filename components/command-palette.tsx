@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DialogFrame } from "@/components/dialog-frame";
+import { useModLabel } from "@/components/use-mod-label";
 import type { Thread } from "@/lib/types";
 
 export interface CommandItem {
@@ -43,14 +45,15 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mod = useModLabel();
   const items = useMemo<CommandItem[]>(() => {
     const commands: CommandItem[] = [
-      { id: "new", label: "New chat", hint: "⌘⇧O", group: "Commands", run: onNew },
+      { id: "new", label: "New chat", hint: `${mod} Shift O`, group: "Commands", run: onNew },
       { id: "showcase", label: "Open showcase", group: "Commands", run: onShowcase },
-      { id: "sidebar", label: "Toggle sidebar", hint: "⌘B", group: "Commands", run: onToggleSidebar },
+      { id: "sidebar", label: "Toggle sidebar", hint: `${mod} B`, group: "Commands", run: onToggleSidebar },
       { id: "theme", label: "Cycle theme", group: "Commands", run: onTheme },
-      { id: "settings", label: "Settings", hint: "⌘,", group: "Commands", run: onSettings },
-      { id: "export", label: "Export thread as Markdown", hint: "⌘⇧E", group: "Commands", run: onExport },
+      { id: "settings", label: "Settings", hint: `${mod} ,`, group: "Commands", run: onSettings },
+      { id: "export", label: "Export thread as Markdown", hint: `${mod} Shift E`, group: "Commands", run: onExport },
       { id: "share", label: "Copy share link", group: "Commands", run: onShare },
       { id: "temp", label: "Start a temporary chat", group: "Commands", run: onTemporary },
     ];
@@ -65,7 +68,7 @@ export function CommandPalette({
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return all;
     return all.filter((item) => words.every((word) => item.label.toLowerCase().includes(word)));
-  }, [onExport, onNew, onSelect, onSettings, onShare, onShowcase, onStop, onTemporary, onTheme, onToggleSidebar, query, streaming, threads]);
+  }, [mod, onExport, onNew, onSelect, onSettings, onShare, onShowcase, onStop, onTemporary, onTheme, onToggleSidebar, query, streaming, threads]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -78,14 +81,7 @@ export function CommandPalette({
   const current = items[Math.min(index, Math.max(items.length - 1, 0))];
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div
-        className="palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+    <DialogFrame label="Command palette" onClose={onClose} className="palette">
         <input
           ref={inputRef}
           value={query}
@@ -121,7 +117,6 @@ export function CommandPalette({
           ))}
         </ul>
         <footer>↑↓ to move · Enter to run · Esc to close</footer>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }

@@ -13,7 +13,7 @@ export function buildWidgetSrcDoc(source: string): string {
     .replace(/<embed\b[^>]*>/gi, "")
     .replace(/<link\b[^>]*>/gi, "")
     .replace(/<form\b[\s\S]*?<\/form>/gi, "");
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none';"><style>html,body{margin:0;background:#fff;color:#111}</style></head><body>${stripped}</body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none';"><style>html,body{margin:0;background:transparent;color:#111}</style></head><body>${stripped}</body></html>`;
 }
 
 export function WidgetFrame({ source }: { source: string }) {

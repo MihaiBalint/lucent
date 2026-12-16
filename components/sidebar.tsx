@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type PointerEvent } from "react";
 import { IconPin, IconPlus, IconSearch, LogoMark } from "@/components/icons";
+import { useModLabel } from "@/components/use-mod-label";
 import { cx } from "@/lib/cx";
 import { groupThreads } from "@/lib/tree";
 import type { Thread } from "@/lib/types";
@@ -19,6 +20,7 @@ export function Sidebar({
   onToggleTheme,
   themeLabel,
   onOpenSettings,
+  onOpenPalette,
   onResizeStart,
 }: {
   threads: Thread[];
@@ -33,8 +35,10 @@ export function Sidebar({
   onToggleTheme: () => void;
   themeLabel: string;
   onOpenSettings: () => void;
+  onOpenPalette: () => void;
   onResizeStart: (event: PointerEvent<HTMLDivElement>) => void;
 }) {
+  const mod = useModLabel();
   const [query, setQuery] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -62,7 +66,7 @@ export function Sidebar({
             <LogoMark className="h-7 w-7 text-accent" />
             <span>Lucent</span>
           </div>
-          <button type="button" className="icon-button" onClick={onNew} aria-label="New chat">
+          <button type="button" className="icon-button" onClick={onNew} aria-label="Start a new chat">
             <IconPlus />
           </button>
         </div>
@@ -74,7 +78,9 @@ export function Sidebar({
             placeholder="Search threads"
             aria-label="Search threads"
           />
-          <kbd>⌘K</kbd>
+          <button type="button" className="kbd-button" aria-label="Open command palette" onClick={onOpenPalette}>
+            {mod} K
+          </button>
         </label>
         <button type="button" className="new-chat" onClick={onNew}>
           <IconPlus />
@@ -126,7 +132,11 @@ export function Sidebar({
                               setEditingId(thread.id);
                               setDraft(thread.title);
                             }
-                            if (event.key === "Backspace" || event.key === "Delete") onDelete(thread.id);
+                            if (event.key === "Backspace" || event.key === "Delete") {
+                              event.preventDefault();
+                              setMenuId(thread.id);
+                              setConfirmId(thread.id);
+                            }
                           }}
                         >
                           {thread.pinned && <IconPin filled />}
@@ -147,7 +157,13 @@ export function Sidebar({
                         </button>
                         {menuId === thread.id && (
                           <div className="thread-menu" role="menu" onClick={(event) => event.stopPropagation()}>
-                            <button type="button" onClick={() => onPin(thread.id)}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onPin(thread.id);
+                                setMenuId(null);
+                              }}
+                            >
                               {thread.pinned ? "Unpin" : "Pin"}
                             </button>
                             <button
@@ -180,7 +196,7 @@ export function Sidebar({
           ))}
         </div>
         <div className="sidebar-foot">
-          <button type="button" onClick={onToggleTheme}>
+          <button type="button" aria-label={`Theme: ${themeLabel}. Activate to change it.`} onClick={onToggleTheme}>
             {themeLabel}
           </button>
           <button type="button" onClick={onOpenSettings}>
