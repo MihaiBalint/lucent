@@ -20,6 +20,14 @@ The shell is now a fixed viewport:
 
 After the change, body `scrollHeight` matched the viewport at 1280×800 (and earlier checks at 1440×900, 768×1024, 390×844 and 844×390). A physical iPhone was not available; the keyboard path is the visual-viewport lock above.
 
+## Follow-up: horizontal pan after the keyboard
+
+Reported on an iPhone 15 Plus in iOS Safari, about 430×932. After focusing the composer, typing, and dismissing the keyboard, the page could pan sideways a little.
+
+Measured on a 430px-wide phone viewport: the composer textarea computed to `font-size: 15px`. The 16px rule sat above `font: inherit`, and the shorthand reset the size. iOS Safari zooms a focused field below 16px, and that zoom leaves the layout viewport wider than the screen after the keyboard closes, which is the sideways pan. Desktop Chromium and WebKit do not perform that zoom, so their document `scrollWidth` stayed equal to the viewport before the fix; the font size is the defect those engines can confirm. This WebKit build also ignores `interactive-widget` in the viewport meta. That tag is not what widened the page, and it stays so browsers that understand it still resize around the keyboard.
+
+The fix puts the 16px size after the shorthand, caps the document at the visual viewport width, and snaps `scrollX` and a non-zero `visualViewport.offsetLeft` back to zero when the keyboard resizes or scrolls the visual viewport. The composer field no longer grows a focus outline past its box, and it does not scroll sideways on its own. Code blocks, tables, and chart cards still scroll inside themselves. `100vw` is gone, so a mobile drawer cannot widen the layout viewport.
+
 ## Findings
 
 Severity is high when the app scrolls as a document, or a keyboard or screen-reader user cannot complete a basic action. Medium is a broken or misleading interaction that has a workaround. Low is polish, or a case that is easy to miss.
