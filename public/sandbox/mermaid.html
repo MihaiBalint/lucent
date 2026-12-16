@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Diagram</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        color: #1c1917;
+      }
+      #root {
+        padding: 8px 4px 12px;
+      }
+      #root svg {
+        max-width: 100%;
+        height: auto;
+      }
+      #msg {
+        font: 13px/1.45 ui-sans-serif, system-ui, sans-serif;
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"><p id="msg">Preparing the diagram…</p></div>
+    <script src="./mermaid.js"></script>
+  </body>
+</html>
