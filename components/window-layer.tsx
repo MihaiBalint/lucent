@@ -2,18 +2,20 @@
 
 import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { ChatPane } from "@/components/chat-pane";
+import { ThreadActions } from "@/components/thread-actions";
+import { CloseGlyph, TitleBar } from "@/components/window-chrome";
+import { focusComposerCaret, isInteractiveTarget, selectionTextWithin, shouldFocusWindowComposer } from "@/lib/focus";
 import type { DraftFile } from "@/components/use-chat";
 import type { Message, ProviderFlags, Thread } from "@/lib/types";
 import { resizeBy, type ChatWindow, type ResizeEdge, type StageSize, type WindowRect } from "@/lib/windows";
 
 const EDGES: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
-function Glyph({ kind }: { kind: "min" | "max" | "restore" | "close" }) {
+function Glyph({ kind }: { kind: "min" | "max" | "restore" }) {
   const paths = {
     min: "M3 11h10",
     max: "M3.5 3.5h9v9h-9z",
     restore: "M5 5.5h7.5V13H5zM3.5 3.5H11V6",
-    close: "M4 4l8 8M12 4l-8 8",
   };
   return (
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -41,6 +43,11 @@ export function FloatingWindow({
   onMaximize,
   onMinimize,
   onClose,
+  onShare,
+  onExportMarkdown,
+  onExportJson,
+  onRename,
+  onOpenPane,
   onRetry,
   onEdit,
   onBranch,
@@ -71,6 +78,11 @@ export function FloatingWindow({
   onMaximize: () => void;
   onMinimize: () => void;
   onClose: () => void;
+  onShare: (threadId: string, opener: HTMLElement) => void;
+  onExportMarkdown: (threadId: string) => void;
+  onExportJson: (threadId: string) => void;
+  onRename: (threadId: string, title: string) => void;
+  onOpenPane: (threadId: string) => void;
   onRetry: (id: string) => void;
   onEdit: (id: string, text: string) => void;
   onBranch: (id: string, direction: -1 | 1) => void;
@@ -85,6 +97,7 @@ export function FloatingWindow({
 }) {
   const frameRef = useRef<HTMLElement>(null);
   const live = useRef<WindowRect | null>(null);
+  const gesture = useRef<{ pointerType: string; interactive: boolean; blocked: boolean } | null>(null);
 
   useLayoutEffect(() => {
     const node = frameRef.current;
@@ -113,7 +126,7 @@ export function FloatingWindow({
   }
 
   function onTitleDown(event: ReactPointerEvent) {
-    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button, .thread-actions, .thread-action-menu")) return;
     onFocus();
     const node = frameRef.current;
     if (!node) return;
@@ -182,7 +195,34 @@ export function FloatingWindow({
       data-window-id={win.threadId}
       role="region"
       aria-label={title}
-      onPointerDown={onFocus}
+      onPointerDown={(event) => {
+        onFocus();
+        gesture.current = {
+          pointerType: event.pointerType,
+          interactive: isInteractiveTarget(event.target),
+          blocked: document.querySelector(".overlay, [role='menu']") !== null,
+        };
+      }}
+      onPointerUp={() => {
+        const pending = gesture.current;
+        gesture.current = null;
+        if (!pending) return;
+        const threadId = win.threadId;
+        const root = frameRef.current;
+        requestAnimationFrame(() => {
+          if (!shouldFocusWindowComposer({
+            viewportWidth: window.innerWidth,
+            pointerType: pending.pointerType,
+            dialogOpen: pending.blocked,
+            menuOpen: false,
+            interactive: pending.interactive,
+            selection: selectionTextWithin(root),
+            reason: "pointer",
+          })) return;
+          const field = document.getElementById(`composer-${threadId}`);
+          if (field instanceof HTMLTextAreaElement) focusComposerCaret(field);
+        });
+      }}
     >
       {EDGES.map((edge) => (
         <div
@@ -191,13 +231,29 @@ export function FloatingWindow({
           onPointerDown={(event) => onResizeDown(edge, event)}
         />
       ))}
-      <header className="window-titlebar" onPointerDown={onTitleDown} onDoubleClick={(event) => {
-        if ((event.target as HTMLElement).closest("button")) return;
-        onMaximize();
-      }}>
-        <strong>{title}</strong>
-        <WindowControls mode="floating" onMaximize={onMaximize} onMinimize={onMinimize} onClose={onClose} />
-      </header>
+      <TitleBar
+        title={title}
+        onPointerDown={onTitleDown}
+        onDoubleClick={(event) => {
+          if ((event.target as HTMLElement).closest("button, .thread-actions")) return;
+          onMaximize();
+        }}
+      >
+        <div className="title-actions">
+          <ThreadActions
+            threadId={win.threadId}
+            title={title}
+            placed="window"
+            onShare={onShare}
+            onExportMarkdown={onExportMarkdown}
+            onExportJson={onExportJson}
+            onRename={onRename}
+            onOpenPane={onOpenPane}
+            onOpenWindow={onMaximize}
+          />
+          <WindowControls mode="floating" onMaximize={onMaximize} onMinimize={onMinimize} onClose={onClose} />
+        </div>
+      </TitleBar>
       <ChatPane
         thread={thread}
         messages={messages}
@@ -247,7 +303,7 @@ export function WindowControls({
         <Glyph kind={mode === "maximized" ? "restore" : "max"} />
       </button>
       <button type="button" className="is-close" aria-label="Close window" onClick={onClose}>
-        <Glyph kind="close" />
+        <CloseGlyph />
       </button>
     </div>
   );

@@ -8,7 +8,7 @@ import { allowLiveCall, readProviderEnv, resolveModel } from "@/lib/provider-res
 import { resetRateLimits, takeRateLimit } from "@/lib/rate-limit";
 import { parseScene } from "@/lib/scene";
 import { balanceInline, extractThink, splitSegments } from "@/lib/segments";
-import { decodeShare, encodeShare } from "@/lib/share";
+import { decodeShare, encodeShare, exportForThread } from "@/lib/share";
 import { compareCells } from "@/lib/sort";
 import { createSseParser, encodeSse } from "@/lib/sse";
 import { groupThreads, leafUnder, pathToLeaf, siblingIds } from "@/lib/tree";
@@ -142,6 +142,27 @@ describe("media safety", () => {
 });
 
 describe("share, mock, and providers", () => {
+  it("exports and shares only the requested window's thread", () => {
+    const messages = [
+      { id: "a1", threadId: "win-a", parentId: null, role: "user" as const, content: "alpha only" },
+      { id: "a2", threadId: "win-a", parentId: "a1", role: "assistant" as const, content: "alpha reply" },
+      { id: "a-old", threadId: "win-a", parentId: "a1", role: "assistant" as const, content: "discarded branch" },
+      { id: "b1", threadId: "win-b", parentId: null, role: "user" as const, content: "beta only" },
+    ];
+    const alpha = exportForThread({ id: "win-a", title: "Window A", leafId: "a2" }, messages);
+    const beta = exportForThread({ id: "win-b", title: "Window B", leafId: "b1" }, messages);
+    expect(alpha.threadId).toBe("win-a");
+    expect(alpha.markdown).toContain("alpha only");
+    expect(alpha.markdown).toContain("alpha reply");
+    expect(alpha.markdown).not.toContain("beta only");
+    expect(alpha.markdown).not.toContain("discarded branch");
+    expect(alpha.json).not.toContain("beta only");
+    expect(decodeShare(alpha.share || "")?.messages.map((message) => message.content)).toEqual(["alpha only", "alpha reply"]);
+    expect(beta.markdown).toContain("beta only");
+    expect(beta.markdown).not.toContain("alpha only");
+    expect(JSON.parse(beta.json).title).toBe("Window B");
+  });
+
   it("round-trips a share payload and rejects garbage", () => {
     const encoded = encodeShare({ v: 1, title: "Notes", messages: [{ role: "user", content: "Hi" }] });
     expect(encoded).toBeTruthy();

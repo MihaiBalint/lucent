@@ -81,7 +81,7 @@ export function CommandPalette({
   const current = items[Math.min(index, Math.max(items.length - 1, 0))];
 
   return (
-    <DialogFrame label="Command palette" onClose={onClose} className="palette">
+    <DialogFrame label="Command palette" title="Commands" closeLabel="Close commands" onClose={onClose} className="palette">
         <input
           ref={inputRef}
           value={query}

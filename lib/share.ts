@@ -41,6 +41,55 @@ export function decodeShare(hash: string): SharePayload | null {
   }
 }
 
+export interface ThreadActionMessage {
+  id: string;
+  threadId: string;
+  parentId: string | null;
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ThreadExport {
+  threadId: string;
+  title: string;
+  messages: { role: "user" | "assistant"; content: string }[];
+  markdown: string;
+  json: string;
+  share: string | null;
+}
+
+function leafPath(messages: ThreadActionMessage[], leafId: string | null) {
+  if (!leafId) return [];
+  const byId = new Map(messages.map((message) => [message.id, message]));
+  const path: ThreadActionMessage[] = [];
+  const guard = new Set<string>();
+  let current = byId.get(leafId);
+  while (current && !guard.has(current.id)) {
+    guard.add(current.id);
+    path.push(current);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return path.reverse();
+}
+
+export function exportForThread(
+  thread: { id: string; title: string; leafId: string | null },
+  messages: ThreadActionMessage[],
+): ThreadExport {
+  const leaf = leafPath(
+    messages.filter((message) => message.threadId === thread.id),
+    thread.leafId,
+  ).map((message) => ({ role: message.role, content: message.content }));
+  return {
+    threadId: thread.id,
+    title: thread.title,
+    messages: leaf,
+    markdown: toMarkdownExport(thread.title, leaf),
+    json: JSON.stringify({ version: 1, title: thread.title, messages: leaf }, null, 2),
+    share: encodeShare({ v: 1, title: thread.title, messages: leaf }),
+  };
+}
+
 export function toMarkdownExport(title: string, messages: { role: string; content: string }[]): string {
   const body = messages
     .map((message) => `## ${message.role === "assistant" ? "Assistant" : "You"}\n\n${message.content.trim()}`)

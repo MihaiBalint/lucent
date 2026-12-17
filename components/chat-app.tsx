@@ -3,13 +3,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { CommandPalette } from "@/components/command-palette";
 import { DialogFrame } from "@/components/dialog-frame";
-import { IconSidebar } from "@/components/icons";
+import { IconPlus, IconSidebar } from "@/components/icons";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Sidebar } from "@/components/sidebar";
 import { ChatPane, messagesFor } from "@/components/chat-pane";
+import { ThreadActions } from "@/components/thread-actions";
 import { FloatingWindow, WindowControls } from "@/components/window-layer";
 import { useChat } from "@/components/use-chat";
 import { cx } from "@/lib/cx";
+import { composerDomId, focusComposerCaret, isInteractiveTarget, selectionTextWithin, shouldFocusWindowComposer } from "@/lib/focus";
 import { SHOWCASE_ID } from "@/lib/seed";
 import type { ThemeSetting } from "@/lib/types";
 import {
@@ -27,6 +29,7 @@ import {
   placeNewChat,
   placeWindow,
   pruneWindows,
+  cascadeWindows,
   clampRect,
   type StageSize,
   type WindowLayout,
@@ -73,10 +76,12 @@ export function ChatApp() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [notice, setNotice] = useState("");
-  const [shareLink, setShareLink] = useState<{ href: string; copied: boolean } | null>(null);
+  const [shareLink, setShareLink] = useState<{ href: string; copied: boolean; returnFocus: HTMLElement | null } | null>(null);
   const [layout, setLayout] = useState<WindowLayout>(emptyLayout);
   const [layoutReady, setLayoutReady] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
+  const focusRequest = useRef<string | null>(null);
+  const paneGesture = useRef<{ pointerType: string; interactive: boolean; blocked: boolean } | null>(null);
   const stage = useStage(frameRef);
   const stageRef = useRef(stage);
   stageRef.current = stage.width > 0 ? stage : { width: 1280, height: 800 };
@@ -150,10 +155,15 @@ export function ChatApp() {
     chat.updateSettings({ theme: next });
   }
 
+  function requestComposer(id: string | null) {
+    if (id) focusRequest.current = id;
+  }
+
   function chooseMain(id: string) {
     chat.selectThread(id);
     setMobileOpen(false);
     setLayout((current) => (current.placed ? openMain(current, id, stageRef.current) : current));
+    requestComposer(id);
   }
 
   function openWindow(id: string) {
@@ -165,6 +175,7 @@ export function ChatApp() {
       const base = !current.placed && activeId && activeId !== id ? openMain(current, activeId, stageNow) : current;
       return openFloating(base, id, stageNow);
     });
+    requestComposer(id);
   }
 
   function startNew() {
@@ -179,6 +190,24 @@ export function ChatApp() {
       if (!current.placed || !existing || existing.mode === "maximized") return openFloating(current, id, stageRef.current);
       return openMain(current, id, stageRef.current);
     });
+    requestComposer(id);
+  }
+
+  function cycleWindows(direction: 1 | -1) {
+    const ordered = [...layout.windows].sort((a, b) => a.z - b.z);
+    if (!ordered.length) return;
+    const currentId = chat.activeThread?.id ?? null;
+    const index = ordered.findIndex((win) => win.threadId === currentId);
+    const next = ordered[(Math.max(index, 0) + direction + ordered.length) % ordered.length];
+    if (!next) return;
+    chat.selectThread(next.threadId);
+    setLayout((current) => {
+      const win = findWindow(current.windows, next.threadId);
+      if (!win) return current;
+      if (win.mode === "maximized") return { ...current, windows: bringToFront(current.windows, next.threadId) };
+      return openFloating(current, next.threadId, stageRef.current);
+    });
+    requestComposer(next.threadId);
   }
 
   function minimize(id: string) {
@@ -221,14 +250,20 @@ export function ChatApp() {
   const shownThread = shownId ? chat.threads.find((thread) => thread.id === shownId) ?? null : null;
   const paneTitle = paneMode === "desktop" ? "Desktop" : shownThread?.title ?? "New chat";
 
-  async function copyShare() {
-    if (!shownThread) return;
-    const leaf = messagesFor(chat.messages, shownThread);
+  function actionThreadId() {
+    if (shownId) return shownId;
+    return chat.activeThread?.id ?? floats[floats.length - 1]?.threadId ?? null;
+  }
+
+  async function copyShare(threadId: string, opener?: HTMLElement | null) {
+    const thread = chat.threads.find((item) => item.id === threadId) ?? null;
+    if (!thread) return;
+    const leaf = messagesFor(chat.messages, thread);
     if (!leaf.some((message) => message.content.trim())) {
       setNotice("Send a message before sharing this thread.");
       return;
     }
-    const href = chat.shareHref(shownThread.id);
+    const href = chat.shareHref(thread.id);
     if (!href) {
       setNotice("This thread is too long for a link. Export Markdown instead.");
       return;
@@ -240,14 +275,22 @@ export function ChatApp() {
     } catch {
       copied = false;
     }
-    setShareLink({ href, copied });
+    setShareLink({ href, copied, returnFocus: opener ?? null });
   }
 
-  function downloadMarkdown() {
-    if (!shownThread) return;
-    const markdown = chat.markdownExport(shownThread.id);
-    if (!markdown) return;
-    download(markdown, `${slug(shownThread.title)}.md`, "text/markdown");
+  function downloadMarkdown(threadId?: string) {
+    const id = threadId ?? actionThreadId();
+    const thread = id ? chat.threads.find((item) => item.id === id) ?? null : null;
+    const markdown = id ? chat.markdownExport(id) : null;
+    if (!thread || !markdown) return;
+    download(markdown, `${slug(thread.title)}.md`, "text/markdown");
+  }
+
+  function downloadJson(threadId: string) {
+    const thread = chat.threads.find((item) => item.id === threadId) ?? null;
+    const json = chat.jsonExport(threadId);
+    if (!thread || !json) return;
+    download(json, `${slug(thread.title)}.json`, "application/json");
   }
 
   function downloadBackup() {
@@ -331,6 +374,11 @@ export function ChatApp() {
         downloadMarkdown();
         return;
       }
+      if (meta && event.shiftKey && (event.code === "BracketRight" || event.code === "BracketLeft")) {
+        event.preventDefault();
+        if (!palette && !settingsOpen && !shareLink) cycleWindows(event.code === "BracketRight" ? 1 : -1);
+        return;
+      }
       if (event.key === "Escape") {
         if (shareLink) {
           setShareLink(null);
@@ -362,6 +410,28 @@ export function ChatApp() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  });
+
+  useLayoutEffect(() => {
+    const id = focusRequest.current;
+    if (!id) return;
+    const paneThreadId = shownId && paneMode !== "desktop" ? shownId : null;
+    if (!shouldFocusWindowComposer({
+      viewportWidth: window.innerWidth,
+      pointerType: "",
+      dialogOpen: palette || settingsOpen || Boolean(shareLink),
+      menuOpen: false,
+      interactive: false,
+      selection: "",
+      reason: "switch",
+    })) {
+      focusRequest.current = null;
+      return;
+    }
+    const field = document.getElementById(composerDomId(id, paneThreadId));
+    if (!(field instanceof HTMLTextAreaElement)) return;
+    focusRequest.current = null;
+    focusComposerCaret(field);
   });
 
   const modalOpen = palette || settingsOpen || Boolean(shareLink);
@@ -432,7 +502,36 @@ export function ChatApp() {
             window.addEventListener("pointerup", up);
           }}
         />
-        <main className="main-panel" inert={mobileOpen ? true : undefined}>
+        <main
+          className="main-panel"
+          inert={mobileOpen ? true : undefined}
+          onPointerDown={(event) => {
+            paneGesture.current = {
+              pointerType: event.pointerType,
+              interactive: isInteractiveTarget(event.target),
+              blocked: document.querySelector(".overlay, [role='menu']") !== null,
+            };
+          }}
+          onPointerUp={(event) => {
+            const pending = paneGesture.current;
+            paneGesture.current = null;
+            if (!pending || !shownId || paneMode === "desktop" || paneMode === "empty") return;
+            const root = event.currentTarget;
+            requestAnimationFrame(() => {
+              if (!shouldFocusWindowComposer({
+                viewportWidth: window.innerWidth,
+                pointerType: pending.pointerType,
+                dialogOpen: pending.blocked,
+                menuOpen: false,
+                interactive: pending.interactive,
+                selection: selectionTextWithin(root),
+                reason: "pointer",
+              })) return;
+              const field = document.getElementById("composer-input");
+              if (field instanceof HTMLTextAreaElement) focusComposerCaret(field);
+            });
+          }}
+        >
           <header className="topbar">
             <button type="button" className="icon-button" aria-label="Toggle sidebar" onClick={toggleSidebar}>
               <IconSidebar />
@@ -448,20 +547,48 @@ export function ChatApp() {
               {shownThread?.temporary && <span>Temporary</span>}
               {chat.demoMode && <span>Sample data</span>}
             </div>
-            {paneControls && shownId && (
-              <WindowControls
-                mode={findWindow(layout.windows, shownId)?.mode === "floating" || findWindow(layout.windows, shownId)?.mode === "minimized" ? "floating" : "maximized"}
-                onMaximize={() => togglePane(shownId)}
-                onMinimize={() => minimize(shownId)}
-                onClose={() => closeWin(shownId)}
-              />
+            {paneMode === "desktop" && (
+              <div className="title-actions">
+                <button type="button" className="icon-button" aria-label="New chat" title="New chat" onClick={startNew}>
+                  <IconPlus />
+                </button>
+                {floats.length > 1 && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Cascade windows"
+                    title="Cascade windows"
+                    onClick={() => setLayout((current) => cascadeWindows(current, stageRef.current))}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                      <rect x="4" y="4" width="10" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                      <rect x="10" y="10" width="10" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             )}
-            <button type="button" onClick={() => void copyShare()} disabled={!shownThread}>
-              Share
-            </button>
-            <button type="button" onClick={downloadMarkdown} disabled={!shownThread}>
-              Export
-            </button>
+            {paneControls && shownId && (
+              <div className="title-actions">
+                <ThreadActions
+                  threadId={shownId}
+                  title={shownThread?.title ?? "Chat"}
+                  placed={findWindow(layout.windows, shownId)?.mode === "floating" ? "window" : "pane"}
+                  onShare={(id, opener) => void copyShare(id, opener)}
+                  onExportMarkdown={downloadMarkdown}
+                  onExportJson={downloadJson}
+                  onRename={(id, title) => void chat.renameThread(id, title)}
+                  onOpenPane={chooseMain}
+                  onOpenWindow={openWindow}
+                />
+                <WindowControls
+                  mode={findWindow(layout.windows, shownId)?.mode === "floating" || findWindow(layout.windows, shownId)?.mode === "minimized" ? "floating" : "maximized"}
+                  onMaximize={() => togglePane(shownId)}
+                  onMinimize={() => minimize(shownId)}
+                  onClose={() => closeWin(shownId)}
+                />
+              </div>
+            )}
           </header>
           {layout.placed && switcher.length > 1 && (
             <div className="window-switcher" role="tablist" aria-label="Open chats">
@@ -532,7 +659,15 @@ export function ChatApp() {
                   setLayout((current) => ({ ...current, windows: bringToFront(current.windows, win.threadId) }));
                 }}
                 onMove={(rect: WindowRect) => setLayout((current) => placeWindow(current, win.threadId, rect, stageRef.current))}
-                onMaximize={() => setLayout((current) => openMain(current, win.threadId, stageRef.current))}
+                onShare={(id, opener) => void copyShare(id, opener)}
+                onExportMarkdown={downloadMarkdown}
+                onExportJson={downloadJson}
+                onRename={(id, title) => void chat.renameThread(id, title)}
+                onOpenPane={chooseMain}
+                onMaximize={() => {
+                  setLayout((current) => openMain(current, win.threadId, stageRef.current));
+                  requestComposer(win.threadId);
+                }}
                 onMinimize={() => minimize(win.threadId)}
                 onClose={() => closeWin(win.threadId)}
               />
@@ -550,8 +685,11 @@ export function ChatApp() {
           onToggleSidebar={toggleSidebar}
           onSettings={() => setSettingsOpen(true)}
           onTheme={cycleTheme}
-          onExport={downloadMarkdown}
-          onShare={() => void copyShare()}
+          onExport={() => downloadMarkdown()}
+          onShare={() => {
+            const id = actionThreadId();
+            if (id) void copyShare(id, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+          }}
           onStop={chat.stop}
           onShowcase={() => chooseMain(SHOWCASE_ID)}
           onTemporary={() => {
@@ -561,13 +699,14 @@ export function ChatApp() {
         />
       )}
       {shareLink && (
-        <DialogFrame label="Share link" onClose={() => setShareLink(null)}>
-          <header>
-            <h2>Share link</h2>
-            <button type="button" onClick={() => setShareLink(null)}>
-              Close
-            </button>
-          </header>
+        <DialogFrame
+          label="Share link"
+          title="Share link"
+          closeLabel="Close share"
+          centered
+          returnFocus={shareLink.returnFocus}
+          onClose={() => setShareLink(null)}
+        >
           <p>{shareLink.copied ? "Copied to the clipboard. The thread is stored in the link itself." : "Select the link to copy it. The thread is stored in the link itself."}</p>
           <input readOnly aria-label="Share URL" value={shareLink.href} onFocus={(event) => event.currentTarget.select()} />
         </DialogFrame>

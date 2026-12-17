@@ -244,3 +244,16 @@ export function floatingOf(windows: ChatWindow[]) {
 export function minimizedOf(windows: ChatWindow[]) {
   return windows.filter((window) => window.mode === "minimized").sort((a, b) => a.z - b.z);
 }
+
+export function cascadeWindows(layout: WindowLayout, stage: StageSize): WindowLayout {
+  const floats = floatingOf(layout.windows);
+  if (floats.length < 2) return layout;
+  return {
+    ...layout,
+    windows: layout.windows.map((window) => {
+      if (window.mode !== "floating") return window;
+      const index = floats.findIndex((item) => item.threadId === window.threadId);
+      return { ...window, ...defaultRect(stage, index) };
+    }),
+  };
+}

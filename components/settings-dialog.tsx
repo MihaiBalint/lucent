@@ -35,13 +35,7 @@ export function SettingsDialog({
   }
 
   return (
-    <DialogFrame label="Settings" onClose={onClose}>
-        <header>
-          <h2>Settings</h2>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </header>
+    <DialogFrame label="Settings" title="Settings" closeLabel="Close settings" onClose={onClose}>
         <section>
           <h3>Appearance</h3>
           <div className="segmented" role="radiogroup" aria-label="Theme">
@@ -69,13 +63,20 @@ export function SettingsDialog({
         </section>
         <section>
           <h3>Composer</h3>
-          <label className="check">
+          <label className="setting-toggle">
             <input
+              id="enter-to-send"
               type="checkbox"
+              role="switch"
               checked={settings.enterToSend}
+              aria-describedby="enter-to-send-help"
               onChange={(event) => onSettings({ enterToSend: event.target.checked })}
             />
-            Enter sends. Shift+Enter adds a line.
+            <span className="setting-toggle-track" aria-hidden="true" />
+            <span className="setting-toggle-copy">
+              <span>Enter to send</span>
+              <small id="enter-to-send-help">When on, Enter sends and Shift+Enter adds a line. When off, ⌘/Ctrl+Enter sends.</small>
+            </span>
           </label>
           <label className="slider">
             Temperature {settings.temperature.toFixed(2)}
@@ -166,6 +167,8 @@ export function SettingsDialog({
             <li><kbd>{mod} B</kbd> Toggle sidebar</li>
             <li><kbd>{mod} ,</kbd> Settings</li>
             <li><kbd>{mod} Shift E</kbd> Export Markdown</li>
+            <li><kbd>{mod} Shift ]</kbd> Next window</li>
+            <li><kbd>{mod} Shift [</kbd> Previous window</li>
             <li><kbd>Esc</kbd> Close or stop</li>
           </ul>
         </section>

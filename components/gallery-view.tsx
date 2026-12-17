@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { IconClose } from "@/components/icons";
 import { parseGallery, type GalleryItem } from "@/lib/gallery";
 
 export function GalleryView({ source }: { source: string }) {
@@ -30,8 +31,8 @@ export function GalleryView({ source }: { source: string }) {
       {open && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={open.alt} onClick={() => setOpen(null)}>
           <img src={open.src} alt={open.alt} onClick={(event) => event.stopPropagation()} />
-          <button type="button" onClick={() => setOpen(null)}>
-            Close
+          <button type="button" aria-label="Close image" onClick={() => setOpen(null)}>
+            <IconClose />
           </button>
         </div>
       )}

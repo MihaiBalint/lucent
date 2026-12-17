@@ -8,7 +8,7 @@ import { classifyFile, MAX_FILES } from "@/lib/files";
 import { titleFrom, uid } from "@/lib/ids";
 import { modelById } from "@/lib/models";
 import { createSeed, SHOWCASE_ID } from "@/lib/seed";
-import { encodeShare, toMarkdownExport } from "@/lib/share";
+import { exportForThread } from "@/lib/share";
 import { createSseParser } from "@/lib/sse";
 import { leafUnder, pathToLeaf, searchBlobFor, siblingIds } from "@/lib/tree";
 import {
@@ -615,27 +615,21 @@ export function useChat() {
   function shareHref(threadId?: string): string | null {
     const thread = threadsRef.current.find((item) => item.id === (threadId ?? activeRef.current)) ?? null;
     if (!thread) return null;
-    const leaf = pathToLeaf(
-      messagesRef.current.filter((message) => message.threadId === thread.id),
-      thread.leafId,
-    );
-    const encoded = encodeShare({
-      v: 1,
-      title: thread.title,
-      messages: leaf.map((message) => ({ role: message.role, content: message.content })),
-    });
-    if (!encoded || typeof window === "undefined") return null;
-    return `${window.location.origin}/share#${encoded}`;
+    const packed = exportForThread(thread, messagesRef.current);
+    if (!packed.share || typeof window === "undefined") return null;
+    return `${window.location.origin}/share#${packed.share}`;
   }
 
   function markdownExport(threadId?: string): string | null {
     const thread = threadsRef.current.find((item) => item.id === (threadId ?? activeRef.current)) ?? null;
     if (!thread) return null;
-    const leaf = pathToLeaf(
-      messagesRef.current.filter((message) => message.threadId === thread.id),
-      thread.leafId,
-    );
-    return toMarkdownExport(thread.title, leaf);
+    return exportForThread(thread, messagesRef.current).markdown;
+  }
+
+  function jsonExport(threadId?: string): string | null {
+    const thread = threadsRef.current.find((item) => item.id === (threadId ?? activeRef.current)) ?? null;
+    if (!thread) return null;
+    return exportForThread(thread, messagesRef.current).json;
   }
 
   const demoMode =
@@ -694,6 +688,7 @@ export function useChat() {
     exportBundle,
     shareHref,
     markdownExport,
+    jsonExport,
   };
 }
 

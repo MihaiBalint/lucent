@@ -24,7 +24,7 @@ Sources:
 | Stop a stream | Stop button and Escape |
 | Resume after reload | Partial replies are stored locally. Reloading continues a demo stream from the saved offset, or a live stream while the server still holds it |
 | Attachments | Images, text files, and other files. Images are sent to vision-capable providers. Paste and drag-and-drop work |
-| Share and export | Compressed share link, Markdown download, and full JSON import/export |
+| Share and export | Each chat window shares and exports its own thread. The desktop header keeps global controls |
 | Math and tables | KaTeX and GitHub tables. Tables are sortable |
 | Syntax highlighting and copy | Highlight.js with a copy button. Unknown languages stay escaped text |
 | Command palette and shortcuts | `⌘K`, new chat, sidebar, settings, export |
@@ -65,7 +65,7 @@ These are part of T3 Chat’s product and are intentionally absent. Lucent is a 
 - **First-token and total time** on each finished reply.
 - **Floating chat windows.** Restore a chat down from the full pane, drag it by the title bar, and resize it from the edges. Several chats can float at once, stack by click, and remember their layout after a reload. A narrow screen uses a card switcher instead of free-floating windows.
 - **Accent themes** in addition to light, dark, and system.
-- **Share links without a server**, using a compressed hash, plus Markdown and JSON export when a thread is too large to link.
+- **Share links without a server**, using a compressed hash. Share, Markdown, and JSON export sit on the chat they belong to. A link that is too long falls back to a download.
 - **Several providers behind one OpenAI-compatible route.** xAI Grok is the default. OpenAI, Anthropic, Google, and OpenRouter are selected with environment variables. The browser never receives a key.
 - **Live calls require a signed-in viewer** on a published app, so a public demo cannot spend a provider key.
 
