@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  bringToFront,
+  clampRect,
+  closeWindow,
+  emptyLayout,
+  floatingOf,
+  maximizeWindow,
+  minimizeWindow,
+  moveWindow,
+  openFloating,
+  openMain,
+  parseLayout,
+  pruneWindows,
+  resizeBy,
+  restoreWindow,
+  toggleMaximize,
+} from "@/lib/windows";
+
+const stage = { width: 1200, height: 800 };
+
+describe("window layout", () => {
+  it("clamps a window inside the stage and honors the minimum size", () => {
+    expect(clampRect({ x: -40, y: 900, width: 2000, height: 100 }, stage)).toEqual({
+      x: 0,
+      y: 540,
+      width: 1200,
+      height: 260,
+    });
+    expect(clampRect({ x: 10, y: 10, width: 400, height: 300 }, { width: 200, height: 180 })).toEqual({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 180,
+    });
+  });
+
+  it("resizes from a corner without leaving the stage", () => {
+    const start = { x: 100, y: 80, width: 400, height: 300 };
+    expect(resizeBy(start, "se", 50, 40, stage)).toEqual({ x: 100, y: 80, width: 450, height: 340 });
+    expect(resizeBy(start, "w", -30, 0, stage).width).toBe(430);
+    expect(resizeBy(start, "n", 0, 500, stage).height).toBe(260);
+    const shoved = resizeBy({ x: 20, y: 20, width: 400, height: 300 }, "nw", -100, -100, stage);
+    expect(shoved.x).toBeGreaterThanOrEqual(0);
+    expect(shoved.y).toBeGreaterThanOrEqual(0);
+    expect(shoved.x + shoved.width).toBeLessThanOrEqual(stage.width);
+  });
+
+  it("opens a float without replacing the maximized chat, then stacks the front window", () => {
+    const main = openMain(emptyLayout(), "a", stage);
+    const both = openFloating(main, "b", stage);
+    expect(both.windows.find((window) => window.threadId === "a")?.mode).toBe("maximized");
+    expect(floatingOf(both.windows).map((window) => window.threadId)).toEqual(["b"]);
+    const raised = bringToFront(openFloating(both, "c", stage).windows, "b");
+    const front = [...raised].sort((a, b) => b.z - a.z)[0];
+    expect(front?.threadId).toBe("b");
+    expect(bringToFront(raised, "b")).toBe(raised);
+  });
+
+  it("toggles maximize, minimizes, and closes", () => {
+    const layout = openMain(emptyLayout(), "a", stage);
+    const floating = toggleMaximize(layout, "a", stage);
+    expect(floating.windows.find((window) => window.threadId === "a")?.mode).toBe("floating");
+    const back = toggleMaximize(floating, "a", stage);
+    expect(back.windows.filter((window) => window.mode === "maximized")).toHaveLength(1);
+    const minimized = minimizeWindow(back, "a");
+    expect(minimized.windows[0]?.mode).toBe("minimized");
+    expect(closeWindow(minimized, "a").windows).toEqual([]);
+  });
+
+  it("demotes the previous maximized window when another chat takes the pane", () => {
+    const first = openMain(emptyLayout(), "a", stage);
+    const second = openMain(first, "b", stage);
+    expect(second.windows.find((window) => window.threadId === "a")?.mode).toBe("floating");
+    expect(second.windows.find((window) => window.threadId === "b")?.mode).toBe("maximized");
+  });
+
+  it("moves and restores within the stage", () => {
+    const floating = restoreWindow(openMain(emptyLayout(), "a", stage), "a", stage);
+    const moved = moveWindow(floating, "a", 5000, -20, stage);
+    const rect = moved.windows[0];
+    expect(rect?.x).toBeGreaterThanOrEqual(0);
+    expect(rect && rect.x + rect.width).toBeLessThanOrEqual(stage.width);
+    expect(rect?.y).toBe(0);
+  });
+
+  it("parses saved layout and keeps a single maximized window", () => {
+    const parsed = parseLayout({
+      v: 1,
+      placed: true,
+      windows: [
+        { threadId: "a", mode: "maximized", x: 1, y: 2, width: 400, height: 300, z: 1 },
+        { threadId: "b", mode: "maximized", x: 3, y: 4, width: 400, height: 300, z: 2 },
+        { threadId: "", mode: "floating", x: 0, y: 0, width: 10, height: 10, z: 3 },
+        { nope: true },
+      ],
+    });
+    expect(parsed.placed).toBe(true);
+    expect(parsed.windows.map((window) => [window.threadId, window.mode])).toEqual([
+      ["a", "maximized"],
+      ["b", "floating"],
+    ]);
+    expect(parseLayout(null)).toEqual({ placed: false, windows: [] });
+    expect(maximizeWindow(parsed, "b", stage).windows.filter((window) => window.mode === "maximized")).toHaveLength(1);
+  });
+
+  it("drops closed threads and leaves an unchanged layout alone", () => {
+    const layout = openFloating(openMain(emptyLayout(), "a", stage), "b", stage);
+    expect(pruneWindows(layout, new Set(["a", "b"]))).toBe(layout);
+    expect(pruneWindows(layout, new Set(["a"])).windows.map((window) => window.threadId)).toEqual(["a"]);
+    const minimized = minimizeWindow(layout, "b");
+    expect(openFloating(minimized, "b", stage).windows.find((window) => window.threadId === "b")?.mode).toBe("floating");
+  });
+});

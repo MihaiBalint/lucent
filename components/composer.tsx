@@ -25,6 +25,7 @@ export function Composer({
   onSend,
   onStop,
   autoFocus,
+  inputId = "composer-input",
 }: {
   modelId: string;
   providers: ProviderFlags | null;
@@ -42,6 +43,7 @@ export function Composer({
   onSend: (text: string) => void;
   onStop: () => void;
   autoFocus?: boolean;
+  inputId?: string;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -103,7 +105,7 @@ export function Composer({
         ref={inputRef}
         rows={1}
         placeholder="Message Lucent"
-        id="composer-input"
+        id={inputId}
         aria-label="Message"
         onChange={(event) => {
           valueRef.current = event.target.value;

@@ -415,6 +415,10 @@ export function useChat() {
 
   function newChat() {
     abortRef.current?.abort();
+    releaseThread();
+  }
+
+  function releaseThread() {
     setActiveId(null);
     activeRef.current = null;
     setDrafts([]);
@@ -608,20 +612,30 @@ export function useChat() {
     };
   }
 
-  function shareHref(): string | null {
-    if (!activeThread) return null;
+  function shareHref(threadId?: string): string | null {
+    const thread = threadsRef.current.find((item) => item.id === (threadId ?? activeRef.current)) ?? null;
+    if (!thread) return null;
+    const leaf = pathToLeaf(
+      messagesRef.current.filter((message) => message.threadId === thread.id),
+      thread.leafId,
+    );
     const encoded = encodeShare({
       v: 1,
-      title: activeThread.title,
-      messages: visible.map((message) => ({ role: message.role, content: message.content })),
+      title: thread.title,
+      messages: leaf.map((message) => ({ role: message.role, content: message.content })),
     });
     if (!encoded || typeof window === "undefined") return null;
     return `${window.location.origin}/share#${encoded}`;
   }
 
-  function markdownExport(): string | null {
-    if (!activeThread) return null;
-    return toMarkdownExport(activeThread.title, visible);
+  function markdownExport(threadId?: string): string | null {
+    const thread = threadsRef.current.find((item) => item.id === (threadId ?? activeRef.current)) ?? null;
+    if (!thread) return null;
+    const leaf = pathToLeaf(
+      messagesRef.current.filter((message) => message.threadId === thread.id),
+      thread.leafId,
+    );
+    return toMarkdownExport(thread.title, leaf);
   }
 
   const demoMode =
@@ -635,6 +649,7 @@ export function useChat() {
   return {
     threads,
     messages,
+    booted,
     activeThread,
     visible,
     settings,
@@ -658,6 +673,7 @@ export function useChat() {
       return send(text, { parentId: message.parentId });
     },
     newChat,
+    releaseThread,
     selectThread,
     renameThread,
     pinThread,

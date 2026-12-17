@@ -51,12 +51,17 @@ export function RichFrame({ kind, source }: { kind: "scene" | "mermaid"; source:
     };
     window.addEventListener("message", onMessage);
     frame.addEventListener("load", post);
+    const observer = new ResizeObserver(() => {
+      frame.contentWindow?.postMessage({ type: "lucent-resize" }, "*");
+    });
+    observer.observe(frame);
     post();
     const timers = [80, 250, 700, 1600, 3200].map((delay) => window.setTimeout(post, delay));
     return () => {
       stop = true;
       window.removeEventListener("message", onMessage);
       frame.removeEventListener("load", post);
+      observer.disconnect();
       for (const timer of timers) window.clearTimeout(timer);
     };
   }, [kind, source]);

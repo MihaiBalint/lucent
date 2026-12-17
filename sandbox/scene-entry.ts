@@ -169,6 +169,10 @@ const announce = window.setInterval(() => {
 
 window.addEventListener("message", (event: MessageEvent) => {
   const data = event.data as { type?: string; source?: string } | null;
+  if (data?.type === "lucent-resize") {
+    window.dispatchEvent(new Event("resize"));
+    return;
+  }
   if (!data || data.type !== "lucent-scene" || typeof data.source !== "string" || data.source === lastSource) return;
   delivered = true;
   lastSource = data.source;

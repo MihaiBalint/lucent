@@ -37,6 +37,7 @@ Sources:
 | Error states | Provider failures and dropped connections stay on the message, with retry |
 | Web search toggle | Optional. Live mode queries DuckDuckGo’s instant-answer API. Demo mode labels sample sources |
 | Resizable sidebar and mobile layout | Drag the sidebar edge. On a narrow screen it becomes a drawer |
+| Floating chat windows | Restore down from the pane, or Ctrl/⌘-click a sidebar thread (the thread menu has Open in window). Drag the title bar, resize from the edges, and use minimize, maximize, and close. Double-click the title bar toggles maximize. Layout is saved in local storage. On a narrow screen, open chats stay full-pane and switch from a card row |
 | Reasoning text | `<think>` blocks and provider reasoning deltas render as a disclosure |
 
 ## What we did not clone
@@ -62,6 +63,7 @@ These are part of T3 Chat’s product and are intentionally absent. Lucent is a 
 - **Interactive 3D.** A fenced JSON scene is rendered with three.js inside a sandboxed frame. Drag to orbit and scroll to zoom.
 - **Sandboxed widgets.** A fenced HTML snippet runs in an iframe with `sandbox="allow-scripts"`, no same-origin access, and a content security policy that blocks the network.
 - **First-token and total time** on each finished reply.
+- **Floating chat windows.** Restore a chat down from the full pane, drag it by the title bar, and resize it from the edges. Several chats can float at once, stack by click, and remember their layout after a reload. A narrow screen uses a card switcher instead of free-floating windows.
 - **Accent themes** in addition to light, dark, and system.
 - **Share links without a server**, using a compressed hash, plus Markdown and JSON export when a thread is too large to link.
 - **Several providers behind one OpenAI-compatible route.** xAI Grok is the default. OpenAI, Anthropic, Google, and OpenRouter are selected with environment variables. The browser never receives a key.

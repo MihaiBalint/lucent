@@ -13,6 +13,7 @@ export function Sidebar({
   collapsed,
   mobileOpen,
   onSelect,
+  onOpenWindow,
   onNew,
   onRename,
   onPin,
@@ -28,6 +29,7 @@ export function Sidebar({
   collapsed: boolean;
   mobileOpen: boolean;
   onSelect: (id: string) => void;
+  onOpenWindow: (id: string) => void;
   onNew: () => void;
   onRename: (id: string, title: string) => void;
   onPin: (id: string) => void;
@@ -120,12 +122,14 @@ export function Sidebar({
                           className="thread-select"
                           onClick={(event) => {
                             if (event.shiftKey) onDelete(thread.id);
+                            else if (event.metaKey || event.ctrlKey) onOpenWindow(thread.id);
                             else onSelect(thread.id);
                           }}
                           onDoubleClick={() => {
                             setEditingId(thread.id);
                             setDraft(thread.title);
                           }}
+                          title={`${mod}-click opens in a window`}
                           onKeyDown={(event) => {
                             if (event.key === "p") onPin(thread.id);
                             if (event.key === "r") {
@@ -157,6 +161,15 @@ export function Sidebar({
                         </button>
                         {menuId === thread.id && (
                           <div className="thread-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onOpenWindow(thread.id);
+                                setMenuId(null);
+                              }}
+                            >
+                              Open in window
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
