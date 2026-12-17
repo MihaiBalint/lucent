@@ -275,7 +275,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .topbar-title { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; }
 .topbar-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-title span { white-space: nowrap; flex: none; }
-.topbar-title span, .topbar > button, .dialog header button {
+.topbar-title span, .topbar > button {
   border: 1px solid var(--line);
   background: var(--elev);
   border-radius: 999px;
@@ -817,15 +817,23 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
   background-clip: content-box;
 }
 .window-controls { display: flex; gap: 2px; flex: none; }
-.window-controls button {
+.window-titlebar .window-controls button {
   width: 28px;
   height: 28px;
+  min-width: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
+  box-shadow: none;
   color: var(--text);
+  font-size: inherit;
+  line-height: 0;
   display: grid;
   place-items: center;
+  flex: none;
 }
 .window-controls button:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
 .window-controls .is-close:hover { background: var(--danger); color: white; }

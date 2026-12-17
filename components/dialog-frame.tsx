@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { WindowFrame } from "@/components/window-chrome";
+import { backdropShouldClose } from "@/lib/dialog";
 import { FOCUSABLE, wrapTab } from "@/lib/focus";
 
 export function DialogFrame({
@@ -23,11 +24,23 @@ export function DialogFrame({
   returnFocus?: HTMLElement | null;
   centered?: boolean;
 }) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const pointerDownTarget = useRef<EventTarget | null>(null);
   const onCloseRef = useRef(onClose);
   const returnRef = useRef(returnFocus);
   onCloseRef.current = onClose;
   returnRef.current = returnFocus;
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    pointerDownTarget.current = event.target;
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const down = pointerDownTarget.current;
+    pointerDownTarget.current = null;
+    if (backdropShouldClose(down, event.target, overlayRef.current)) onCloseRef.current();
+  }
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -58,7 +71,15 @@ export function DialogFrame({
   }, []);
 
   return (
-    <div className={centered ? "overlay is-centered" : "overlay"} onMouseDown={() => onCloseRef.current()}>
+    <div
+      ref={overlayRef}
+      className={centered ? "overlay is-centered" : "overlay"}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => {
+        pointerDownTarget.current = null;
+      }}
+    >
       <WindowFrame panelRef={panelRef} className={className} label={label} title={title} closeLabel={closeLabel} onClose={() => onCloseRef.current()}>
         {children}
       </WindowFrame>

@@ -140,5 +140,13 @@ describe("window layout", () => {
     expect(settings).toContain("setting-toggle");
     expect(settings).toContain('closeLabel="Close settings"');
     expect(settings).not.toContain(">Close<");
+    expect(css).not.toContain(".dialog header button");
+    const control = css.match(/\.window-titlebar \.window-controls button \{[^}]*\}/)?.[0] ?? "";
+    expect(control).toContain("width: 28px");
+    expect(control).toContain("height: 28px");
+    expect(control).toContain("padding: 0");
+    expect(control).toContain("background: transparent");
+    expect(control).toContain("border-radius: 8px");
+    expect(control).not.toContain("999px");
   });
 });
