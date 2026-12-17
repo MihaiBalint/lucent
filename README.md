@@ -4,11 +4,15 @@ Lucent is a fast, local-first chat interface for rich model output. It follows t
 
 It is MIT licensed, copyright 2026 Formalbyte SRL. No account is required. With no API key it still streams, using a built-in demo model and a pinned Showcase thread.
 
-![Lucent showcase in light mode](docs/images/showcase-light.png)
+Chats can float as overlapping windows over a desktop area. Each window has a title bar with a shared ⋯ menu, maximize/restore, and close — no minimize and no dock.
+
+![Desktop with overlapping floating chat windows](docs/images/desktop-windows.png)
 
 ## Features
 
 - Thread sidebar with search, pin, rename, delete, and time groups
+- Floating chat windows: drag, resize, cascade, and maximize; layout is remembered
+- Shared chat menu (sidebar, window, and maximized pane): Share, Export Markdown, Export JSON, Rename, Pin/Unpin, Maximize/Restore down, Delete
 - Branching by editing a message or retrying a reply, with a branch switcher
 - Model picker with search and favorites. xAI Grok is the default provider
 - Streaming replies, stop, and resume after reload
@@ -22,7 +26,11 @@ It is MIT licensed, copyright 2026 Formalbyte SRL. No account is required. With 
 
 The full map of T3 Chat behavior to this repo, including what we left out and what we added, is in [docs/FEATURES.md](docs/FEATURES.md).
 
-![Composer, model picker, and a chart](docs/images/composer.png)
+![Maximized Showcase thread with table, code, and math](docs/images/maximized.png)
+
+![Shared chat menu open on Showcase](docs/images/chat-menu.png)
+
+![Settings dialog with theme, accents, and Enter to send](docs/images/settings.png)
 
 ## Rich rendering
 
@@ -43,7 +51,17 @@ Assistant messages can include:
 
 Partial fences are shown as text until they close, so a stream cannot break the page. Executable output runs in an iframe sandboxed with `allow-scripts` only. Widgets also get a content security policy that blocks network access. Links and images reject `javascript:` and other unsafe URLs.
 
-![Dark mode and the sandboxed scene](docs/images/scene-dark.png)
+![Showcase thread in light mode](docs/images/showcase-light.png)
+
+| Table | Code | Math |
+| --- | --- | --- |
+| ![Sortable table](docs/images/renderer-table.png) | ![Highlighted code](docs/images/renderer-code.png) | ![KaTeX math](docs/images/renderer-math.png) |
+
+| Mermaid | Chart | 3D scene |
+| --- | --- | --- |
+| ![Mermaid diagram](docs/images/renderer-mermaid.png) | ![Interactive chart](docs/images/renderer-chart.png) | ![three.js scene](docs/images/renderer-scene.png) |
+
+![Dark mode with a sandboxed 3D scene](docs/images/scene-dark.png)
 
 On a narrow screen the thread list becomes a drawer. Search, pin, and new chat stay one tap away.
 
@@ -68,6 +86,14 @@ npm run typecheck
 npm run lint
 npm run build
 npm start
+```
+
+Regenerate the README screenshots (requires a running server on port 3000, or set `BASE_URL`):
+
+```bash
+npm run build && npm start
+# in another shell
+npm run screenshots
 ```
 
 Deep link a new chat:
