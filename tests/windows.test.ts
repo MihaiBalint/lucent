@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   bringToFront,
@@ -110,5 +111,18 @@ describe("window layout", () => {
     expect(pruneWindows(layout, new Set(["a"])).windows.map((window) => window.threadId)).toEqual(["a"]);
     const minimized = minimizeWindow(layout, "b");
     expect(openFloating(minimized, "b", stage).windows.find((window) => window.threadId === "b")?.mode).toBe("floating");
+  });
+
+  it("draws the title bar flush with the frame and themes the message scrollbar", () => {
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const title = css.match(/\.window-titlebar \{[^}]*\}/)?.[0] ?? "";
+    expect(title).toContain("margin: 0");
+    expect(title).toContain("border-radius: 15px 15px 0 0");
+    expect(title).toContain("border-bottom: 1px solid var(--line)");
+    expect(title).not.toContain("margin: 8px");
+    expect(css).toMatch(/\.chat-window \{[^}]*overflow: hidden/);
+    expect(css).toMatch(/\.transcript \{[^}]*scrollbar-width: thin/);
+    expect(css).toContain("scrollbar-gutter: stable");
+    expect(css).toContain("scrollbar-color:");
   });
 });
