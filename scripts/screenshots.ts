@@ -6,16 +6,19 @@
  *   npm run screenshots
  */
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "playwright";
 import sharp from "sharp";
-import oxipng from "oxipng-bin";
 import { chartReply, defaultReply, diagramReply, sceneReply, showcaseMarkdown } from "../lib/demo-content";
 import { createSeed, SHOWCASE_ID } from "../lib/seed";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const oxipngModule = require("oxipng-bin") as string | { default: string };
+const oxipng = typeof oxipngModule === "string" ? oxipngModule : oxipngModule.default;
 const ROOT = path.resolve(__dirname, "..");
 const OUT_DIR = path.join(ROOT, "docs", "images");
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:3000";
