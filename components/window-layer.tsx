@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 
 import { ChatPane } from "@/components/chat-pane";
 import { ThreadActions } from "@/components/thread-actions";
 import { CloseGlyph, TitleBar } from "@/components/window-chrome";
+import { layoutActionLabel } from "@/lib/menu";
 import { focusComposerCaret, isInteractiveTarget, selectionTextWithin, shouldFocusWindowComposer } from "@/lib/focus";
 import type { DraftFile } from "@/components/use-chat";
 import type { Message, ProviderFlags, Thread } from "@/lib/types";
@@ -11,9 +12,8 @@ import { resizeBy, type ChatWindow, type ResizeEdge, type StageSize, type Window
 
 const EDGES: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
-function Glyph({ kind }: { kind: "min" | "max" | "restore" }) {
+function Glyph({ kind }: { kind: "max" | "restore" }) {
   const paths = {
-    min: "M3 11h10",
     max: "M3.5 3.5h9v9h-9z",
     restore: "M5 5.5h7.5V13H5zM3.5 3.5H11V6",
   };
@@ -41,8 +41,10 @@ export function FloatingWindow({
   onFocus,
   onMove,
   onMaximize,
-  onMinimize,
   onClose,
+  pinned,
+  onPin,
+  onDelete,
   onShare,
   onExportMarkdown,
   onExportJson,
@@ -76,8 +78,10 @@ export function FloatingWindow({
   onFocus: () => void;
   onMove: (rect: WindowRect) => void;
   onMaximize: () => void;
-  onMinimize: () => void;
   onClose: () => void;
+  pinned: boolean;
+  onPin: (threadId: string) => void;
+  onDelete: (threadId: string) => void;
   onShare: (threadId: string, opener: HTMLElement) => void;
   onExportMarkdown: (threadId: string) => void;
   onExportJson: (threadId: string) => void;
@@ -243,15 +247,17 @@ export function FloatingWindow({
           <ThreadActions
             threadId={win.threadId}
             title={title}
-            placed="window"
+            pinned={pinned}
+            layoutLabel={layoutActionLabel("window", "floating")}
             onShare={onShare}
             onExportMarkdown={onExportMarkdown}
             onExportJson={onExportJson}
             onRename={onRename}
-            onOpenPane={onOpenPane}
-            onOpenWindow={onMaximize}
+            onPin={onPin}
+            onLayout={() => onOpenPane(win.threadId)}
+            onDelete={onDelete}
           />
-          <WindowControls mode="floating" onMaximize={onMaximize} onMinimize={onMinimize} onClose={onClose} />
+          <WindowControls mode="floating" onMaximize={onMaximize} onClose={onClose} />
         </div>
       </TitleBar>
       <ChatPane
@@ -286,19 +292,14 @@ export function FloatingWindow({
 export function WindowControls({
   mode,
   onMaximize,
-  onMinimize,
   onClose,
 }: {
   mode: "maximized" | "floating";
   onMaximize: () => void;
-  onMinimize: () => void;
   onClose: () => void;
 }) {
   return (
     <div className="window-controls">
-      <button type="button" aria-label="Minimize" onClick={onMinimize}>
-        <Glyph kind="min" />
-      </button>
       <button type="button" aria-label={mode === "maximized" ? "Restore down" : "Maximize"} onClick={onMaximize}>
         <Glyph kind={mode === "maximized" ? "restore" : "max"} />
       </button>

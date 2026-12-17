@@ -4,10 +4,10 @@ import {
   bringToFront,
   clampRect,
   closeWindow,
+  cycleWindowId,
   emptyLayout,
   floatingOf,
   maximizeWindow,
-  minimizeWindow,
   moveWindow,
   openFloating,
   openMain,
@@ -58,15 +58,13 @@ describe("window layout", () => {
     expect(bringToFront(raised, "b")).toBe(raised);
   });
 
-  it("toggles maximize, minimizes, and closes", () => {
+  it("toggles maximize and closes a window without dropping the thread id from history", () => {
     const layout = openMain(emptyLayout(), "a", stage);
     const floating = toggleMaximize(layout, "a", stage);
     expect(floating.windows.find((window) => window.threadId === "a")?.mode).toBe("floating");
     const back = toggleMaximize(floating, "a", stage);
     expect(back.windows.filter((window) => window.mode === "maximized")).toHaveLength(1);
-    const minimized = minimizeWindow(back, "a");
-    expect(minimized.windows[0]?.mode).toBe("minimized");
-    expect(closeWindow(minimized, "a").windows).toEqual([]);
+    expect(closeWindow(back, "a").windows).toEqual([]);
   });
 
   it("demotes the previous maximized window when another chat takes the pane", () => {
@@ -109,8 +107,32 @@ describe("window layout", () => {
     const layout = openFloating(openMain(emptyLayout(), "a", stage), "b", stage);
     expect(pruneWindows(layout, new Set(["a", "b"]))).toBe(layout);
     expect(pruneWindows(layout, new Set(["a"])).windows.map((window) => window.threadId)).toEqual(["a"]);
-    const minimized = minimizeWindow(layout, "b");
-    expect(openFloating(minimized, "b", stage).windows.find((window) => window.threadId === "b")?.mode).toBe("floating");
+    expect(closeWindow(layout, "b").windows.map((window) => window.threadId)).toEqual(["a"]);
+  });
+
+  it("treats a saved minimized window and the old dock as closed", () => {
+    const saved = parseLayout({
+      v: 1,
+      placed: true,
+      dock: ["hello", { threadId: "gone", mode: "dock", x: 180, y: 90, width: 400, height: 300, z: 4 }],
+      windows: [
+        { threadId: "a", mode: "minimized", x: 180, y: 90, width: 400, height: 300, z: 2 },
+        { threadId: "b", mode: "floating", x: 12, y: 16, width: 420, height: 320, z: 3 },
+      ],
+    });
+    expect(saved.windows.map((window) => [window.threadId, window.mode])).toEqual([["b", "floating"]]);
+    expect(JSON.stringify(saved)).not.toContain("minimized");
+  });
+
+  it("cycles the open windows", () => {
+    const windows = [
+      { threadId: "a", mode: "floating" as const, x: 0, y: 0, width: 400, height: 300, z: 1 },
+      { threadId: "b", mode: "maximized" as const, x: 0, y: 0, width: 400, height: 300, z: 2 },
+    ];
+    expect(cycleWindowId(windows, "a", 1)).toBe("b");
+    expect(cycleWindowId(windows, "b", 1)).toBe("a");
+    expect(cycleWindowId(windows, "b", -1)).toBe("a");
+    expect(cycleWindowId([], null, 1)).toBeNull();
   });
 
   it("draws the title bar flush with the frame and themes the message scrollbar", () => {
@@ -148,5 +170,15 @@ describe("window layout", () => {
     expect(control).toContain("background: transparent");
     expect(control).toContain("border-radius: 8px");
     expect(control).not.toContain("999px");
+    expect(css).not.toContain(".window-dock");
+    expect(css).not.toContain(".window-switcher");
+    expect(css).toContain(".chat-menu");
+    const app = readFileSync(new URL("../components/chat-app.tsx", import.meta.url), "utf8");
+    const layer = readFileSync(new URL("../components/window-layer.tsx", import.meta.url), "utf8");
+    expect(app).not.toContain("window-dock");
+    expect(app).not.toContain("window-switcher");
+    expect(app).not.toContain("Minimize");
+    expect(layer).not.toContain("Minimize");
+    expect(app).toContain("cycleWindowId");
   });
 });

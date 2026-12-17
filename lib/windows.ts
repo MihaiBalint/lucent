@@ -1,7 +1,7 @@
 export const WINDOW_MIN_WIDTH = 320;
 export const WINDOW_MIN_HEIGHT = 260;
 
-export type WindowMode = "maximized" | "floating" | "minimized";
+export type WindowMode = "maximized" | "floating";
 export type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
 export interface WindowRect {
@@ -27,7 +27,7 @@ export interface WindowLayout {
   windows: ChatWindow[];
 }
 
-const MODES = new Set<WindowMode>(["maximized", "floating", "minimized"]);
+const MODES = new Set<WindowMode>(["maximized", "floating"]);
 
 export function emptyLayout(): WindowLayout {
   return { placed: false, windows: [] };
@@ -35,6 +35,24 @@ export function emptyLayout(): WindowLayout {
 
 function finite(value: unknown, fallback: number) {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function readWindow(item: unknown, fallbackZ: number): ChatWindow | null {
+  if (!item || typeof item !== "object") return null;
+  const record = item as Record<string, unknown>;
+  if (typeof record.threadId !== "string" || !record.threadId) return null;
+  if (record.mode === "minimized" || record.mode === "dock") return null;
+  const mode = record.mode;
+  if (typeof mode !== "string" || !MODES.has(mode as WindowMode)) return null;
+  return {
+    threadId: record.threadId,
+    mode: mode as WindowMode,
+    x: finite(record.x, 24),
+    y: finite(record.y, 24),
+    width: finite(record.width, 480),
+    height: finite(record.height, 560),
+    z: finite(record.z, fallbackZ),
+  };
 }
 
 export function clampRect(rect: WindowRect, stage: StageSize): WindowRect {
@@ -152,12 +170,6 @@ export function toggleMaximize(layout: WindowLayout, threadId: string, stage: St
   return maximizeWindow(layout, threadId, stage);
 }
 
-export function minimizeWindow(layout: WindowLayout, threadId: string): WindowLayout {
-  const existing = findWindow(layout.windows, threadId);
-  if (!existing) return layout;
-  return { placed: true, windows: upsert(layout.windows, { ...existing, mode: "minimized" }) };
-}
-
 export function closeWindow(layout: WindowLayout, threadId: string): WindowLayout {
   return { placed: true, windows: layout.windows.filter((window) => window.threadId !== threadId) };
 }
@@ -208,20 +220,12 @@ export function parseLayout(raw: unknown): WindowLayout {
       ? (raw as { placed?: unknown; windows: unknown[] })
       : { placed: Array.isArray(raw) && raw.length > 0, windows: Array.isArray(raw) ? raw : [] };
   const windows: ChatWindow[] = [];
+  const seen = new Set<string>();
   for (const item of source.windows) {
-    if (!item || typeof item !== "object") continue;
-    const record = item as Record<string, unknown>;
-    if (typeof record.threadId !== "string" || !record.threadId) continue;
-    if (typeof record.mode !== "string" || !MODES.has(record.mode as WindowMode)) continue;
-    windows.push({
-      threadId: record.threadId,
-      mode: record.mode as WindowMode,
-      x: finite(record.x, 24),
-      y: finite(record.y, 24),
-      width: finite(record.width, 480),
-      height: finite(record.height, 560),
-      z: finite(record.z, windows.length + 1),
-    });
+    const window = readWindow(item, windows.length + 1);
+    if (!window || seen.has(window.threadId)) continue;
+    seen.add(window.threadId);
+    windows.push(window);
   }
   let maximized = false;
   const normalized = windows.map((window) => {
@@ -241,8 +245,12 @@ export function floatingOf(windows: ChatWindow[]) {
   return windows.filter((window) => window.mode === "floating").sort((a, b) => a.z - b.z);
 }
 
-export function minimizedOf(windows: ChatWindow[]) {
-  return windows.filter((window) => window.mode === "minimized").sort((a, b) => a.z - b.z);
+export function cycleWindowId(windows: ChatWindow[], activeId: string | null, direction: 1 | -1): string | null {
+  const ordered = [...windows].sort((a, b) => a.z - b.z || a.threadId.localeCompare(b.threadId));
+  if (!ordered.length) return null;
+  const found = ordered.findIndex((window) => window.threadId === activeId);
+  const index = found === -1 ? (direction === 1 ? -1 : 0) : found;
+  return ordered[(index + direction + ordered.length) % ordered.length]?.threadId ?? null;
 }
 
 export function cascadeWindows(layout: WindowLayout, stage: StageSize): WindowLayout {

@@ -12,17 +12,17 @@ import { FloatingWindow, WindowControls } from "@/components/window-layer";
 import { useChat } from "@/components/use-chat";
 import { cx } from "@/lib/cx";
 import { composerDomId, focusComposerCaret, isInteractiveTarget, selectionTextWithin, shouldFocusWindowComposer } from "@/lib/focus";
+import { layoutActionLabel } from "@/lib/menu";
 import { SHOWCASE_ID } from "@/lib/seed";
 import type { ThemeSetting } from "@/lib/types";
 import {
   bringToFront,
   closeWindow,
+  cycleWindowId,
   emptyLayout,
   findWindow,
   floatingOf,
   maximizedOf,
-  minimizeWindow,
-  minimizedOf,
   openFloating,
   openMain,
   parseLayout,
@@ -194,24 +194,22 @@ export function ChatApp() {
   }
 
   function cycleWindows(direction: 1 | -1) {
-    const ordered = [...layout.windows].sort((a, b) => a.z - b.z);
-    if (!ordered.length) return;
-    const currentId = chat.activeThread?.id ?? null;
-    const index = ordered.findIndex((win) => win.threadId === currentId);
-    const next = ordered[(Math.max(index, 0) + direction + ordered.length) % ordered.length];
-    if (!next) return;
-    chat.selectThread(next.threadId);
+    const nextId = cycleWindowId(layout.windows, chat.activeThread?.id ?? null, direction);
+    if (!nextId) return;
+    chat.selectThread(nextId);
     setLayout((current) => {
-      const win = findWindow(current.windows, next.threadId);
+      const win = findWindow(current.windows, nextId);
       if (!win) return current;
-      if (win.mode === "maximized") return { ...current, windows: bringToFront(current.windows, next.threadId) };
-      return openFloating(current, next.threadId, stageRef.current);
+      if (win.mode === "maximized") return { ...current, windows: bringToFront(current.windows, nextId) };
+      return openFloating(current, nextId, stageRef.current);
     });
-    requestComposer(next.threadId);
+    requestComposer(nextId);
   }
 
-  function minimize(id: string) {
-    setLayout((current) => minimizeWindow(findWindow(current.windows, id) ? current : openMain(current, id, stageRef.current), id));
+  function applyLayout(id: string, surface: "sidebar" | "window" | "pane") {
+    const label = layoutActionLabel(surface, findWindow(layout.windows, id)?.mode ?? null);
+    if (label === "Maximize") chooseMain(id);
+    else openWindow(id);
   }
 
   function closeWin(id: string) {
@@ -225,8 +223,7 @@ export function ChatApp() {
 
   const maximized = maximizedOf(layout.windows);
   const floats = floatingOf(layout.windows);
-  const minimized = minimizedOf(layout.windows);
-  const narrowFocus = maximized ? null : floats[floats.length - 1] ?? minimized[minimized.length - 1] ?? null;
+  const narrowFocus = maximized ? null : floats[floats.length - 1] ?? null;
   let shownId: string | null = null;
   let paneMode: "classic" | "maximized" | "narrow" | "empty" | "desktop" = "classic";
   if (!layout.placed) {
@@ -396,14 +393,6 @@ export function ChatApp() {
           setMobileOpen(false);
           return;
         }
-        if (!typing) {
-          const windowId = target?.closest("[data-window-id]")?.getAttribute("data-window-id");
-          if (windowId) {
-            event.preventDefault();
-            setLayout((current) => minimizeWindow(current, windowId));
-            return;
-          }
-        }
         if (chat.streaming) chat.stop();
       }
       if (typing) return;
@@ -438,7 +427,8 @@ export function ChatApp() {
   const visibleFloats = narrow
     ? []
     : floats.map((win) => (stage.width > 0 ? { ...win, ...clampRect(win, stage) } : win));
-  const switcher = [...layout.windows].sort((a, b) => b.z - a.z);
+  const windowModes: Record<string, "maximized" | "floating"> = {};
+  for (const win of layout.windows) windowModes[win.threadId] = win.mode;
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -468,7 +458,12 @@ export function ChatApp() {
           collapsed={collapsed}
           mobileOpen={mobileOpen}
           onSelect={chooseMain}
+          windowModes={windowModes}
+          onShare={(id, opener) => void copyShare(id, opener)}
+          onExportMarkdown={downloadMarkdown}
+          onExportJson={downloadJson}
           onOpenWindow={openWindow}
+          onMaximize={chooseMain}
           onNew={startNew}
           onRename={(id, title) => void chat.renameThread(id, title)}
           onPin={(id) => void chat.pinThread(id)}
@@ -573,43 +568,24 @@ export function ChatApp() {
                 <ThreadActions
                   threadId={shownId}
                   title={shownThread?.title ?? "Chat"}
-                  placed={findWindow(layout.windows, shownId)?.mode === "floating" ? "window" : "pane"}
+                  pinned={Boolean(shownThread?.pinned)}
+                  layoutLabel={layoutActionLabel("pane", findWindow(layout.windows, shownId)?.mode ?? null)}
                   onShare={(id, opener) => void copyShare(id, opener)}
                   onExportMarkdown={downloadMarkdown}
                   onExportJson={downloadJson}
                   onRename={(id, title) => void chat.renameThread(id, title)}
-                  onOpenPane={chooseMain}
-                  onOpenWindow={openWindow}
+                  onPin={(id) => void chat.pinThread(id)}
+                  onLayout={(id) => applyLayout(id, "pane")}
+                  onDelete={(id) => void chat.removeThread(id)}
                 />
                 <WindowControls
-                  mode={findWindow(layout.windows, shownId)?.mode === "floating" || findWindow(layout.windows, shownId)?.mode === "minimized" ? "floating" : "maximized"}
+                  mode={findWindow(layout.windows, shownId)?.mode === "floating" ? "floating" : "maximized"}
                   onMaximize={() => togglePane(shownId)}
-                  onMinimize={() => minimize(shownId)}
                   onClose={() => closeWin(shownId)}
                 />
               </div>
             )}
           </header>
-          {layout.placed && switcher.length > 1 && (
-            <div className="window-switcher" role="tablist" aria-label="Open chats">
-              {switcher.map((win) => {
-                const title = chat.threads.find((thread) => thread.id === win.threadId)?.title ?? "Chat";
-                const selected = win.threadId === shownId;
-                return (
-                  <button
-                    key={win.threadId}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    className={cx(selected && "is-on")}
-                    onClick={() => chooseMain(win.threadId)}
-                  >
-                    {title}
-                  </button>
-                );
-              })}
-            </div>
-          )}
           {chat.demoMode && (
             <p className="demo-banner">Sample data. No provider key is configured, so replies come from the built-in demo model.</p>
           )}
@@ -618,7 +594,7 @@ export function ChatApp() {
           {notice && <p className="demo-banner">{notice}</p>}
           {paneMode === "desktop" ? (
             <div className="window-desktop">
-              <p>Open chats are floating. Choose one from the sidebar to fill this pane, or restore a minimized chat below.</p>
+              <p>Open chats are floating. Choose one from the sidebar to bring it back.</p>
             </div>
           ) : (
             <ChatPane
@@ -630,18 +606,6 @@ export function ChatApp() {
                 void chat.send(text);
               }}
             />
-          )}
-          {!narrow && minimized.length > 0 && (
-            <div className="window-dock" aria-label="Minimized chats">
-              {minimized.map((win) => {
-                const title = chat.threads.find((thread) => thread.id === win.threadId)?.title ?? "Chat";
-                return (
-                  <button key={win.threadId} type="button" aria-label={`Restore ${title}`} onClick={() => openWindow(win.threadId)}>
-                    {title}
-                  </button>
-                );
-              })}
-            </div>
           )}
         </main>
         <div className="window-layer" inert={mobileOpen ? true : undefined}>
@@ -664,11 +628,13 @@ export function ChatApp() {
                 onExportJson={downloadJson}
                 onRename={(id, title) => void chat.renameThread(id, title)}
                 onOpenPane={chooseMain}
+                pinned={Boolean(chat.threads.find((thread) => thread.id === win.threadId)?.pinned)}
+                onPin={(id) => void chat.pinThread(id)}
+                onDelete={(id) => void chat.removeThread(id)}
                 onMaximize={() => {
                   setLayout((current) => openMain(current, win.threadId, stageRef.current));
                   requestComposer(win.threadId);
                 }}
-                onMinimize={() => minimize(win.threadId)}
                 onClose={() => closeWin(win.threadId)}
               />
             );

@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { ChatActionsMenu } from "@/components/chat-actions-menu";
 import { IconPin, IconPlus, IconSearch, LogoMark } from "@/components/icons";
 import { useModLabel } from "@/components/use-mod-label";
 import { cx } from "@/lib/cx";
+import { layoutActionLabel } from "@/lib/menu";
 import { groupThreads } from "@/lib/tree";
 import type { Thread } from "@/lib/types";
+import type { WindowMode } from "@/lib/windows";
 
 export function Sidebar({
   threads,
@@ -13,7 +16,12 @@ export function Sidebar({
   collapsed,
   mobileOpen,
   onSelect,
+  windowModes = {},
+  onShare,
+  onExportMarkdown,
+  onExportJson,
   onOpenWindow,
+  onMaximize,
   onNew,
   onRename,
   onPin,
@@ -29,7 +37,12 @@ export function Sidebar({
   collapsed: boolean;
   mobileOpen: boolean;
   onSelect: (id: string) => void;
+  windowModes?: Record<string, WindowMode>;
+  onShare: (id: string, opener: HTMLElement) => void;
+  onExportMarkdown: (id: string) => void;
+  onExportJson: (id: string) => void;
   onOpenWindow: (id: string) => void;
+  onMaximize: (id: string) => void;
   onNew: () => void;
   onRename: (id: string, title: string) => void;
   onPin: (id: string) => void;
@@ -43,22 +56,24 @@ export function Sidebar({
   const mod = useModLabel();
   const [query, setQuery] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const anchors = useRef(new Map<string, { current: HTMLButtonElement | null }>());
+  function anchorFor(id: string) {
+    let ref = anchors.current.get(id);
+    if (!ref) {
+      ref = { current: null };
+      anchors.current.set(id, ref);
+    }
+    return ref;
+  }
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return threads;
     return threads.filter((thread) => `${thread.title}\n${thread.searchBlob ?? ""}`.toLowerCase().includes(q));
   }, [query, threads]);
   const groups = useMemo(() => groupThreads(filtered), [filtered]);
-
-  useEffect(() => {
-    if (!menuId) return;
-    const close = () => setMenuId(null);
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [menuId]);
 
   return (
     <aside className={cx("sidebar", collapsed && "is-collapsed", mobileOpen && "is-mobile-open")} aria-label="Conversations">
@@ -146,60 +161,52 @@ export function Sidebar({
                           {thread.pinned && <IconPin filled />}
                           <span>{thread.title}</span>
                           {thread.temporary && <em>Temp</em>}
+                          {windowModes[thread.id] && (
+                            <span className="window-mark" title="Open in a window">
+                              <span className="sr-only">Open in a window</span>
+                            </span>
+                          )}
                         </button>
                         <button
                           type="button"
                           className="thread-more"
-                          aria-label={`Actions for ${thread.title}`}
+                          aria-label={`More actions for ${thread.title}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menuId === thread.id}
+                          ref={anchorFor(thread.id)}
                           onClick={(event) => {
                             event.stopPropagation();
-                            setMenuId((current) => (current === thread.id ? null : thread.id));
                             setConfirmId(null);
+                            setMenuId((current) => (current === thread.id ? null : thread.id));
                           }}
                         >
                           ···
                         </button>
-                        {menuId === thread.id && (
-                          <div className="thread-menu" role="menu" onClick={(event) => event.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onOpenWindow(thread.id);
-                                setMenuId(null);
-                              }}
-                            >
-                              Open in window
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onPin(thread.id);
-                                setMenuId(null);
-                              }}
-                            >
-                              {thread.pinned ? "Unpin" : "Pin"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingId(thread.id);
-                                setDraft(thread.title);
-                                setMenuId(null);
-                              }}
-                            >
-                              Rename
-                            </button>
-                            {confirmId === thread.id ? (
-                              <button type="button" className="danger" onClick={() => onDelete(thread.id)}>
-                                Confirm delete
-                              </button>
-                            ) : (
-                              <button type="button" className="danger" onClick={() => setConfirmId(thread.id)}>
-                                Delete
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        <ChatActionsMenu
+                          open={menuId === thread.id}
+                          title={thread.title}
+                          pinned={thread.pinned}
+                          layoutLabel={layoutActionLabel("sidebar", windowModes[thread.id] ?? null)}
+                          anchorRef={anchorFor(thread.id)}
+                          startConfirming={confirmId === thread.id}
+                          onOpenChange={(next) => {
+                            if (!next) {
+                              setMenuId((current) => (current === thread.id ? null : current));
+                              setConfirmId((current) => (current === thread.id ? null : current));
+                            }
+                          }}
+                          onShare={(opener) => onShare(thread.id, opener)}
+                          onExportMarkdown={() => onExportMarkdown(thread.id)}
+                          onExportJson={() => onExportJson(thread.id)}
+                          onRename={(next) => onRename(thread.id, next)}
+                          onPin={() => onPin(thread.id)}
+                          onLayout={() => {
+                            const label = layoutActionLabel("sidebar", windowModes[thread.id] ?? null);
+                            if (label === "Maximize") onMaximize(thread.id);
+                            else onOpenWindow(thread.id);
+                          }}
+                          onDelete={() => onDelete(thread.id)}
+                        />
                       </div>
                     )}
                   </li>

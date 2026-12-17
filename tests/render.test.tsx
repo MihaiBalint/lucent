@@ -2,8 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MessageBody } from "@/components/message-body";
 import { buildWidgetSrcDoc } from "@/components/sandboxes";
+import { Sidebar } from "@/components/sidebar";
 import { highlightCode } from "@/lib/highlight";
 import { showcaseMarkdown } from "@/lib/demo-content";
+import type { Thread } from "@/lib/types";
 
 describe("message renderer", () => {
   it("renders the showcase without throwing and mounts sandboxed frames", () => {
@@ -34,5 +36,46 @@ describe("message renderer", () => {
     expect(srcdoc).toContain("script-src 'unsafe-inline'");
     expect(srcdoc).toContain("connect-src 'none'");
     expect(srcdoc).not.toContain("<iframe");
+  });
+
+  it("marks a chat that is open in a window", () => {
+    const thread = (id: string, title: string): Thread => ({
+      id,
+      title,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      pinned: false,
+      modelId: "grok-4",
+      leafId: null,
+    });
+    const html = renderToStaticMarkup(
+      <Sidebar
+        threads={[thread("a", "Showcase"), thread("b", "hello")]}
+        activeId="a"
+        collapsed={false}
+        mobileOpen={false}
+        windowModes={{ a: "floating" }}
+        onSelect={() => undefined}
+        onShare={() => undefined}
+        onExportMarkdown={() => undefined}
+        onExportJson={() => undefined}
+        onOpenWindow={() => undefined}
+        onMaximize={() => undefined}
+        onNew={() => undefined}
+        onRename={() => undefined}
+        onPin={() => undefined}
+        onDelete={() => undefined}
+        onToggleTheme={() => undefined}
+        themeLabel="Light"
+        onOpenSettings={() => undefined}
+        onOpenPalette={() => undefined}
+        onResizeStart={() => undefined}
+      />,
+    );
+    expect(html).toContain("window-mark");
+    expect(html).toContain("Open in a window");
+    expect(html).toContain("More actions for Showcase");
+    expect(html).not.toContain("window-dock");
+    expect(html).not.toContain("Minimized");
   });
 });

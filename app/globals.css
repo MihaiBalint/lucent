@@ -244,24 +244,20 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
   text-align: left;
 }
 .thread-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-select .window-mark {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 999px;
+  flex: none;
+  overflow: visible;
+  text-overflow: clip;
+  background: var(--accent);
+}
 .thread-select em { font-style: normal; font-size: 11px; color: var(--muted); }
 .thread-more { width: 28px; height: 28px; border: 0; background: transparent; color: var(--muted); border-radius: 8px; }
-.thread-menu {
-  position: absolute;
-  right: 8px;
-  top: 34px;
-  z-index: 5;
-  display: grid;
-  min-width: 140px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--elev);
-  box-shadow: var(--shadow);
-}
-.thread-menu button, .sidebar-foot button { border: 0; background: transparent; text-align: left; padding: 8px; border-radius: 8px; }
-.thread-menu button:hover, .sidebar-foot button:hover, .thread-row:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
-.thread-menu .danger { color: var(--danger); }
+.sidebar-foot button { border: 0; background: transparent; text-align: left; padding: 8px; border-radius: 8px; }
+.sidebar-foot button:hover, .thread-row:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
 .sidebar-foot { display: flex; justify-content: space-between; gap: 8px; }
 .empty-copy { color: var(--muted); padding: 8px; }
 
@@ -762,22 +758,23 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .thread-actions .is-icon:hover, .thread-actions .is-menu:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
 @container (min-width: 540px) {
   .thread-actions .is-icon { display: grid; }
-  .thread-actions .menu-when-narrow { display: none; }
 }
-.thread-action-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 6;
+.chat-menu {
+  position: fixed;
+  z-index: 45;
   display: grid;
-  min-width: 180px;
+  min-width: 196px;
+  max-width: min(280px, calc(100% - 16px));
+  max-height: min(480px, calc(100dvh - 16px));
+  overflow: auto;
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--elev);
   box-shadow: var(--shadow);
 }
-.thread-action-menu button, .thread-action-menu input {
+.chat-menu-slot { display: contents; }
+.chat-menu button, .chat-menu input {
   width: 100%;
   border: 0;
   background: transparent;
@@ -786,7 +783,12 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
   border-radius: 8px;
   color: var(--text);
 }
-.thread-action-menu button:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
+.chat-menu button:hover, .chat-menu button:focus-visible {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  outline: none;
+}
+.chat-menu .is-danger { color: var(--danger); }
+.chat-menu [role="separator"] { height: 1px; margin: 4px 6px; background: var(--line); }
 .window-frame { min-width: 0; min-height: 0; }
 .window-scroll {
   flex: 1 1 auto;
@@ -850,32 +852,10 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .window-resize.se { bottom: 0; right: 0; cursor: nwse-resize; }
 .window-resize.sw { bottom: 0; left: 0; cursor: nesw-resize; }
 .window-desktop { flex: 1; display: grid; place-items: center; padding: 24px; color: var(--muted); text-align: center; }
-.window-dock, .window-switcher {
-  display: flex;
-  gap: 8px;
-  padding: 8px 12px;
-  overflow-x: auto;
-  flex: none;
-  border-top: 1px solid var(--line);
-}
-.window-switcher { display: none; border-top: 0; border-bottom: 1px solid var(--line); touch-action: pan-x; }
-.window-dock { touch-action: pan-x; }
 .topbar-title strong { cursor: default; }
 @media (max-width: 767px) {
-  .window-layer, .window-dock, .window-desktop { display: none; }
-  .window-switcher { display: flex; }
+  .window-layer, .window-desktop { display: none; }
 }
-.window-dock button, .window-switcher button {
-  border: 1px solid var(--line);
-  background: var(--elev);
-  border-radius: 999px;
-  padding: 6px 12px;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.window-switcher button.is-on { border-color: var(--accent); background: var(--accent-soft); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
