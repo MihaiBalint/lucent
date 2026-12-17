@@ -178,28 +178,64 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
   border: 1px solid var(--line);
   background: var(--elev);
   border-radius: 12px;
-  padding: 0 10px;
+  padding: 0 11px;
+  min-height: 38px;
   color: var(--text);
 }
 .search-field:focus-within, .composer:focus-within { box-shadow: 0 0 0 2px var(--accent); }
-.search-field input, .palette input, .dialog input, .dialog textarea, .dialog select, .thread-row form input {
+.search-field > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.palette input, .dialog input, .dialog textarea, .dialog select, .thread-row form input {
   width: 100%;
   border: 0;
   background: transparent;
   outline: none;
   padding: 8px 0;
 }
+.search-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  border: 0;
+  background: transparent;
+  outline: none;
+  padding: 8px 0;
+  text-overflow: ellipsis;
+}
+.kbd-button,
+.shortcut-list kbd,
+.palette small.kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25ch;
+  flex: none;
+  white-space: nowrap;
+  line-height: 1;
+  height: 22px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
 .kbd-button {
   border: 1px solid var(--line);
   background: var(--bg);
   border-radius: 6px;
-  padding: 2px 6px;
+  padding: 0 6px;
   color: var(--muted);
-  font-size: 12px;
 }
 .search-field kbd, .shortcut-list kbd, .palette small, .model-trigger small, .timing, .message-note {
   color: var(--muted);
   font-size: 12px;
+}
+.shortcut-list kbd,
+.palette small.kbd-hint {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 6px;
 }
 .new-chat {
   display: flex;
@@ -677,7 +713,6 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .dialog textarea { min-height: 90px; margin-top: 8px; }
 .shortcut-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .shortcut-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.shortcut-list kbd { flex: none; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 .file-button { display: inline-flex; align-items: center; cursor: pointer; }
 .backdrop { position: fixed; inset: 0; z-index: 30; border: 0; background: rgba(0, 0, 0, 0.45); }
 

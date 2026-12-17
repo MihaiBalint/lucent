@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { ChatActionsMenu } from "@/components/chat-actions-menu";
 import { IconPin, IconPlus, IconSearch, LogoMark } from "@/components/icons";
-import { useModLabel } from "@/components/use-mod-label";
+import { formatShortcut, useModLabel } from "@/components/use-mod-label";
 import { cx } from "@/lib/cx";
 import { layoutActionLabel } from "@/lib/menu";
 import { groupThreads } from "@/lib/tree";
@@ -96,7 +96,7 @@ export function Sidebar({
             aria-label="Search threads"
           />
           <button type="button" className="kbd-button" aria-label="Open command palette" onClick={onOpenPalette}>
-            {mod} K
+            {formatShortcut(mod, "K")}
           </button>
         </label>
         <button type="button" className="new-chat" onClick={onNew}>

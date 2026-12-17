@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatShortcut, isApplePlatform, modLabel } from "@/lib/mod-label";
 
 export function useModLabel() {
-  const [label, setLabel] = useState("Ctrl");
+  const [label, setLabel] = useState<"⌘" | "Ctrl">("Ctrl");
   useEffect(() => {
-    if (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) setLabel("⌘");
+    setLabel(modLabel(isApplePlatform()));
   }, []);
   return label;
 }
+
+export { formatShortcut };

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DialogFrame } from "@/components/dialog-frame";
-import { useModLabel } from "@/components/use-mod-label";
+import { formatShortcut, useModLabel } from "@/components/use-mod-label";
 import type { Thread } from "@/lib/types";
 
 export interface CommandItem {
@@ -48,12 +48,12 @@ export function CommandPalette({
   const mod = useModLabel();
   const items = useMemo<CommandItem[]>(() => {
     const commands: CommandItem[] = [
-      { id: "new", label: "New chat", hint: `${mod} Shift O`, group: "Commands", run: onNew },
+      { id: "new", label: "New chat", hint: formatShortcut(mod, "Shift O"), group: "Commands", run: onNew },
       { id: "showcase", label: "Open showcase", group: "Commands", run: onShowcase },
-      { id: "sidebar", label: "Toggle sidebar", hint: `${mod} B`, group: "Commands", run: onToggleSidebar },
+      { id: "sidebar", label: "Toggle sidebar", hint: formatShortcut(mod, "B"), group: "Commands", run: onToggleSidebar },
       { id: "theme", label: "Cycle theme", group: "Commands", run: onTheme },
-      { id: "settings", label: "Settings", hint: `${mod} ,`, group: "Commands", run: onSettings },
-      { id: "export", label: "Export thread as Markdown", hint: `${mod} Shift E`, group: "Commands", run: onExport },
+      { id: "settings", label: "Settings", hint: formatShortcut(mod, ","), group: "Commands", run: onSettings },
+      { id: "export", label: "Export thread as Markdown", hint: formatShortcut(mod, "Shift E"), group: "Commands", run: onExport },
       { id: "share", label: "Copy share link", group: "Commands", run: onShare },
       { id: "temp", label: "Start a temporary chat", group: "Commands", run: onTemporary },
     ];
@@ -111,7 +111,7 @@ export function CommandPalette({
             <li key={item.id}>
               <button type="button" className={itemIndex === index ? "is-active" : ""} onMouseEnter={() => setIndex(itemIndex)} onClick={() => { item.run(); onClose(); }}>
                 <span>{item.label}</span>
-                <small>{item.hint || item.group}</small>
+                <small className={item.hint ? "kbd-hint" : undefined}>{item.hint || item.group}</small>
               </button>
             </li>
           ))}

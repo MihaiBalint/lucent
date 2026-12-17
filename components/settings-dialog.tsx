@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { DialogFrame } from "@/components/dialog-frame";
-import { useModLabel } from "@/components/use-mod-label";
+import { formatShortcut, useModLabel } from "@/components/use-mod-label";
 import { ACCENTS, type Profile, type Settings, type ThemeSetting } from "@/lib/types";
 import { uid } from "@/lib/ids";
 
@@ -162,13 +162,13 @@ export function SettingsDialog({
         <section>
           <h3>Shortcuts</h3>
           <ul className="shortcut-list">
-            <li><kbd>{mod} K</kbd> Command palette</li>
-            <li><kbd>{mod} Shift O</kbd> New chat</li>
-            <li><kbd>{mod} B</kbd> Toggle sidebar</li>
-            <li><kbd>{mod} ,</kbd> Settings</li>
-            <li><kbd>{mod} Shift E</kbd> Export Markdown</li>
-            <li><kbd>{mod} Shift ]</kbd> Next window</li>
-            <li><kbd>{mod} Shift [</kbd> Previous window</li>
+            <li><kbd>{formatShortcut(mod, "K")}</kbd> Command palette</li>
+            <li><kbd>{formatShortcut(mod, "Shift O")}</kbd> New chat</li>
+            <li><kbd>{formatShortcut(mod, "B")}</kbd> Toggle sidebar</li>
+            <li><kbd>{formatShortcut(mod, ",")}</kbd> Settings</li>
+            <li><kbd>{formatShortcut(mod, "Shift E")}</kbd> Export Markdown</li>
+            <li><kbd>{formatShortcut(mod, "Shift ]")}</kbd> Next window</li>
+            <li><kbd>{formatShortcut(mod, "Shift [")}</kbd> Previous window</li>
             <li><kbd>Esc</kbd> Close or stop</li>
           </ul>
         </section>
